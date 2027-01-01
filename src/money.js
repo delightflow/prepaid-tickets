@@ -13,10 +13,10 @@ export const clean = ({ amount, months, used = 0, pay = 1, trade = 'gym' }) => {
   return { trade: t, amount: Math.min(1e10, Math.max(0, round(amount) || 0)), months: m, used: Math.min(m, Math.max(0, Math.trunc(used) || 0)), pay: ['gym', 'class'].includes(t) && [3, 6, 12].includes(Number(pay)) ? Number(pay) : 1 };
 };
 
-/** 그만둘 때 돌려받는 기준액. 근거는 context-notes.md의 법령 대조표에 있다. */
+/** 값을 모두 냈다고 볼 때 그만두면 돌려받는 기준액. 음수면 더 낼 돈이다. 근거는 context-notes.md의 법령 대조표에 있다. */
 const BACK = {
   // 계속거래 고시 별표: 헬스·피트니스업, 요가·필라테스업의 위약금은 총계약대금의 10%
-  gym: (v, left) => ({ amount: Math.max(0, left - v.amount / 10), fee: v.amount / 10 }),
+  gym: (v, left) => ({ amount: left - v.amount / 10, fee: v.amount / 10 }),
   // 학원법 시행령 별표 4: 시작 전 전액, 1개월 초과 계약은 남은 달 전액 (달을 꽉 채워 쓴 경우)
   class: (v, left) => ({ amount: left, fee: 0 }),
   // 소비자분쟁해결기준: 프로필 제공 전 90%, 한 번 만난 뒤 80% × 잔여횟수/총횟수
@@ -41,7 +41,10 @@ export function plan(input) {
   const left = v.amount - got;
   const none = mode === 'save' ? !v.used : v.used >= v.months;
   const b = none ? null : BACK[v.trade](v, left, per);
-  return { ...v, mode, per: round(per), got: round(got), paid: round(paid), ahead: round(ahead), unpaid: round(unpaid), left: round(left), back: b && { amount: round(b.amount), fee: round(b.fee) }, card: v.pay >= CARD_TIMES && v.amount >= CARD_MIN };
+  return {
+    ...v, mode, per: round(per), got: round(got), paid: round(paid), ahead: round(ahead), unpaid: round(unpaid), left: round(left), // 할부가 남아 있으면 아직 안 낸 돈을 뺀 것이 실제로 오가는 돈이다 (이미 낸 돈 − 쓴 몫 − 위약금)
+    back: b && { amount: round(b.amount - unpaid), fee: round(b.fee) }, card: v.pay >= CARD_TIMES && v.amount >= CARD_MIN,
+  };
 }
 
 /** 사업자등록번호 열 자리의 마지막 검산 */
@@ -92,9 +95,9 @@ export function todos(p, pick) {
     out.push({ id: 'keep', title: '맡겨 둔 선수금을 확인하세요', text: '상조 회사는 받은 선수금의 50%를 은행이나 공제조합 등에 보전해야 합니다. 내 납입 내역이 빠지지 않았는지 보전기관에 물어보세요.', link: SOURCES.ftc });
     out.push({ id: 'cancel', title: '계약서를 받은 날부터 14일 안이면 철회할 수 있습니다', text: '철회한다는 뜻을 서면으로 보냅니다. 받은 날을 적어 두세요.', link: SOURCES.funeral });
   } else if (p.amount < CARD_MIN) {
-    out.push({ id: 'small', title: '20만 원보다 적으면 카드사에 지급을 거절할 수 없습니다', text: '신용카드 할부의 지급 거절권은 20만 원부터입니다. 작게 끊는 대신 한 번에 내는 셈입니다.', link: SOURCES.cardMin });
+    out.push({ id: 'small', title: '20만 원보다 적으면 할부로 내도 지급을 거절할 수 없습니다', text: '신용카드 할부의 지급 거절권은 20만 원부터입니다.', link: SOURCES.cardMin });
   } else if (p.card) {
-    out.push({ id: 'refuse', title: '약속한 것을 못 받게 되면 남은 할부금을 거절할 수 있습니다', text: `계약이 해지되거나 제때 받지 못한 것 같은 사유가 있을 때, 카드사에 먼저 알리고 남은 할부금을 내지 않을 수 있습니다.${p.unpaid ? ` 지금 표시한 때라면 ${short(p.unpaid)}이 남아 있습니다.` : ''}`, link: SOURCES.card });
+    out.push({ id: 'refuse', title: '업체가 약속을 지키지 않으면 남은 할부금을 거절할 수 있습니다', text: `문을 닫거나 제때 해 주지 않는 것 같은 법에서 정한 사유가 있을 때, 카드사에 먼저 알리고 남은 할부금을 내지 않을 수 있습니다.${p.unpaid ? ` 지금 표시한 때라면 남은 할부금은 ${short(p.unpaid)}입니다.` : ' 지금 표시한 때라면 할부금을 다 낸 뒤라 거절할 돈이 없습니다.'} 내가 마음을 바꿔 그만둘 때는 쓴 몫과 위약금을 정산해야 합니다.`, link: SOURCES.card });
   } else {
     const at = Math.max(1, Math.min(p.used || Math.ceil(p.months / 3), p.months - 1));
     const k = p.trade === 'match' ? null : plan({ ...p, pay: 6, used: at });

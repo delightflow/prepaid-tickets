@@ -24,20 +24,31 @@ export function ticketsHtml(p) {
 }
 
 const whenText = (p) => (p.mode === 'save' ? `${p.used}번 낸 지금` : !p.used ? '결제한 날' : p.trade === 'match' ? `${p.used}번 만난 뒤` : `${p.used}달 쓴 뒤`);
-export const liveHtml = (p) => `<span>${whenText(p)}, 아직 못 받은 돈</span><b>${won(p.ahead)}</b>`;
+export const liveHtml = (p) => `<span>${whenText(p)}, <span>아직 못 받은 돈</span></span><b>${won(p.ahead)}</b>`;
 
 const BACK_TEXT = {
   gym: (p) => `쓴 몫과 위약금 10%(${short(p.back.fee)})를 뺀 값입니다. 위약금은 이보다 클 수 없습니다. ${out(...SOURCES.fee)}`,
   class: () => `달을 꽉 채워 쓰고 남은 달을 모두 돌려받는 경우입니다. ${out(...SOURCES.class)}`,
   match: (p) => (p.used ? `가입비의 80%에 남은 만남의 비율을 곱한 값입니다. ${out(...SOURCES.settle)}` : `프로필을 받기 전이면 90%입니다. 받은 뒤에는 85%, 만남 날짜가 정해진 뒤에는 80%입니다. ${out(...SOURCES.settle)}`),
-  funeral: () => `관리비와 모집수당을 뺀 값이라 처음 몇 회는 거의 없습니다. 50%는 법에 따라 밖에 보전됩니다. ${out(...SOURCES.settle)}`,
+  funeral: () => `관리비와 모집수당을 뺀 값이라 처음 몇 회는 거의 없습니다. 50%는 법에 따라 은행이나 공제조합 등을 통해 보전됩니다. ${out(...SOURCES.settle)}`,
 };
+
+/** 그만둘 때 실제로 오가는 돈. 할부가 남아 있으면 이미 낸 돈과 남은 할부를 나눠 적는다. */
+function backHtml(p) {
+  const { amount, fee } = p.back;
+  const end = amount > 0 ? `<b>${short(amount)}</b>을 돌려받습니다` : amount < 0 ? `<b>${short(-amount)}</b>을 더 냅니다` : '주고받을 돈이 없습니다';
+  if (p.unpaid) return `<p>이때 내가 그만두면 이렇게 정산하는 것이 기준입니다.</p>
+<table class="settle"><tbody><tr><th>이미 낸 돈</th><td>${short(p.paid)}</td></tr><tr><th>쓴 몫</th><td>− ${short(p.got)}</td></tr>${fee ? `<tr><th>위약금 10%</th><td>− ${short(fee)}</td></tr>` : ''}<tr class="end"><th>정산하면</th><td>${end}</td></tr><tr><th>남은 할부</th><td>${short(p.unpaid)}, 취소되면 내지 않음</td></tr></tbody></table>
+<p>카드 취소로 처리되는 방식은 카드사마다 다를 수 있습니다. 전체를 취소한 뒤 쓴 몫과 위약금을 따로 내기도 합니다. ${out(...(p.trade === 'gym' ? SOURCES.fee : SOURCES.class))}</p>`;
+  if (amount < 0) return `<p>이때 그만두면 위약금 10%(${short(fee)})가 남은 몫보다 커서, 기준대로 셈하면 ${end}. ${out(...SOURCES.fee)}</p>`;
+  return `<p>${p.mode === 'save' ? '지금 해약하면' : '이때 그만두면'} <b>${short(amount)}</b>을 돌려받는 것이 기준입니다. ${BACK_TEXT[p.trade](p)}</p>`;
+}
 
 export function resultHtml(p, pick) {
   if (!p.amount) return '<p class="when">먼저 낼 돈을 넣어 주세요.</p><p>안내받은 금액을 넣으면 아직 못 받은 돈과 할 일이 나옵니다.</p>';
   const c = pick?.c;
   return `<p class="when">${whenText(p)}, 냈지만 아직 못 받은 돈</p><p class="sum">${won(p.ahead)}</p>
-${p.back ? `<p>${p.mode === 'save' ? '지금 해약하면' : '이때 그만두면'} <b>${short(p.back.amount)}</b>을 돌려받는 것이 기준입니다. ${BACK_TEXT[p.trade](p)}</p>` : ''}${p.unpaid ? `<p>아직 내지 않은 할부금은 <b>${short(p.unpaid)}</b>입니다.</p>` : ''}
+${p.back ? backHtml(p) : p.unpaid ? `<p>다 썼지만 남은 할부금 <b>${short(p.unpaid)}</b>은 계속 냅니다.</p>` : ''}
 ${c ? `<p class="corp"><b>${esc(pick.name)}</b>의 운영사 ${esc(c.corp)}에는 여러 사람이 먼저 낸 돈이 <b>${big(c.now)}</b> 있습니다. 내 표로 바꾸면 ${Math.floor(c.now / Math.max(1, p.per)).toLocaleString('ko-KR')}장입니다. 회원이 많다는 뜻일 수 있고, 이 숫자로 좋고 나쁨은 알 수 없습니다. ${out(reportUrl(c.report), `DART 원문, ${c.date} 기준`)}</p>` : ''}`;
 }
 

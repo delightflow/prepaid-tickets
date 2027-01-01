@@ -8,7 +8,7 @@ test('헬스장은 쓴 기간과 위약금 10%를 빼고 돌려받는다', () =>
   const p = plan({ ...gym, used: 4 });
   assert.deepEqual([p.per, p.got, p.ahead, p.back.amount, p.back.fee], [100000, 400000, 800000, 680000, 120000]);
   assert.equal(plan({ ...gym, used: 0 }).back.amount, 1080000);
-  assert.equal(plan({ ...gym, used: 11 }).back.amount, 0);
+  assert.equal(plan({ ...gym, used: 11 }).back.amount, -20000); // 남은 몫 10만 원보다 위약금 12만 원이 크다
   assert.equal(plan({ ...gym, used: 12 }).back, null);
 });
 test('할부로 내면 냈지만 못 받은 몫이 줄고 안 낸 돈이 남는다', () => {
@@ -16,6 +16,32 @@ test('할부로 내면 냈지만 못 받은 몫이 줄고 안 낸 돈이 남는�
   assert.deepEqual([p.paid, p.ahead, p.unpaid, p.card], [500000, 100000, 700000, true]);
   assert.equal(plan({ ...gym, used: 4, pay: 3 }).unpaid, 0);
   assert.equal(plan({ trade: 'gym', amount: 190000, months: 3, pay: 3 }).card, false);
+});
+test('할부로 내다가 그만두면 이미 낸 돈에서 쓴 몫과 위약금을 뺀다 (손계산)', () => {
+  // [이미 낸 돈, 남은 할부, 실제로 오가는 돈] 단위 만 원. 헬스장 120만 원 12달, 한 달 몫 10, 위약금 12
+  const hand = {
+    1: { 0: [120, 0, 108], 4: [120, 0, 68], 7: [120, 0, 38], 12: [120, 0, null] },
+    3: { 0: [40, 80, 28], 4: [120, 0, 68], 7: [120, 0, 38], 12: [120, 0, null] },
+    6: { 0: [20, 100, 8], 4: [100, 20, 48], 7: [120, 0, 38], 12: [120, 0, null] },
+    12: { 0: [10, 110, -2], 4: [50, 70, -2], 7: [80, 40, -2], 12: [120, 0, null] },
+  };
+  for (const [pay, rows] of Object.entries(hand)) for (const [used, want] of Object.entries(rows)) {
+    const p = plan({ ...gym, used: +used, pay: +pay });
+    assert.deepEqual([p.paid / 1e4, p.unpaid / 1e4, p.back && p.back.amount / 1e4], want, `헬스장 할부 ${pay}, ${used}달`);
+  }
+  // 학원 180만 원 6달, 한 달 몫 30, 위약금 없음
+  const school = {
+    1: { 0: [180, 0, 180], 2: [180, 0, 120], 5: [180, 0, 30], 6: [180, 0, null] },
+    3: { 0: [60, 120, 60], 2: [180, 0, 120], 5: [180, 0, 30], 6: [180, 0, null] },
+    6: { 0: [30, 150, 30], 2: [90, 90, 30], 5: [180, 0, 30], 6: [180, 0, null] },
+    12: { 0: [15, 165, 15], 2: [45, 135, -15], 5: [90, 90, -60], 6: [105, 75, null] },
+  };
+  for (const [pay, rows] of Object.entries(school)) for (const [used, want] of Object.entries(rows)) {
+    const p = plan({ trade: 'class', amount: 1800000, months: 6, used: +used, pay: +pay });
+    assert.deepEqual([p.paid / 1e4, p.unpaid / 1e4, p.back && p.back.amount / 1e4], want, `학원 할부 ${pay}, ${used}달`);
+  }
+  // 상조와 결혼정보는 카드 할부를 셈하지 않는다
+  for (const trade of ['funeral', 'match']) assert.equal(plan({ trade, amount: 2400000, months: 6, used: 2, pay: 12 }).unpaid, 0);
 });
 test('학원은 시작 전이면 모두, 그 뒤에는 남은 달을 모두 돌려받는다', () => {
   const c = { trade: 'class', amount: 1800000, months: 6 };

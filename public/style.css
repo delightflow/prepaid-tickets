@@ -48,6 +48,7 @@ main>section,main>.pair{margin-top:56px}
 .desk a{color:#fff}
 .from{font-size:14px;color:#d3e6e0}
 .live{display:flex;justify-content:space-between;align-items:baseline;gap:10px;position:sticky;bottom:0;margin:12px -20px -26px;padding:10px 20px 12px;background:#0b483d;z-index:2}
+.live span span,[data-say] a{display:inline-block}
 .live b{font-size:30px;line-height:1.2;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .corp{padding-top:10px}
 .how{margin:22px 0 8px}
@@ -62,6 +63,7 @@ button.t:not(.off):hover{transform:translateY(-4px)}
 .small .t{height:34px;padding:0;-webkit-mask:none;mask:none}
 @media(pointer:coarse){.small{grid-template-columns:repeat(auto-fill,minmax(28px,1fr));gap:4px}.small .t{height:40px}}
 .tell{padding:22px 20px 26px;min-width:0}
+.settle{width:100%;margin:6px 0 10px;font-variant-numeric:tabular-nums}.settle th,.settle td{padding:6px 0}.settle td{text-align:right}.settle .end{font-size:20px}.settle .end th,.settle .end td{border-top:2px solid #112b3c;font-weight:700}
 .result .when{margin:0;font-weight:700}
 .result .sum{font-size:clamp(38px,6vw,60px);line-height:1.15;font-weight:700;letter-spacing:-.04em;margin:2px 0 10px;font-variant-numeric:tabular-nums}
 [data-todos]{margin-top:26px;padding-top:22px;border-top:2px solid var(--ink)}
