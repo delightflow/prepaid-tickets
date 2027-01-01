@@ -1,0 +1,87 @@
+<!doctype html>
+<!-- 시연 영상 무대. 실제 사이트를 창에 띄우고 frame(초)을 부를 때마다 그 순간의 그림을 만든다 -->
+<html lang="ko"><head><meta charset="utf-8"><title>시연 영상 무대</title><link rel="stylesheet" href="/style.css">
+<style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#eef4f1}
+.s{position:absolute;inset:0;visibility:hidden}.s.on{visibility:visible}
+h1{font-size:80px;line-height:1.3;word-break:keep-all}
+.src{font-size:28px;margin-top:40px;color:#45596a}
+#open{background:#0f5a4c;color:#fff;display:flex;align-items:center;gap:70px;padding:0 100px}
+#open>div:first-child{width:760px}#open p{font-size:42px;line-height:1.5;margin:0}#open .n{font-size:128px;line-height:1.2;font-weight:700;letter-spacing:-.04em;white-space:nowrap}
+#open .strip{width:890px;grid-template-columns:repeat(4,1fr)}#open .t{height:270px;padding:24px 26px;-webkit-mask-size:51% 24px;mask-size:51% 24px}#open .t b{font-size:76px}#open .t span{font-size:32px}
+#nums{display:flex;flex-direction:column;justify-content:center;padding:0 150px}#nums .n{font-size:190px;line-height:1.15;font-weight:700;letter-spacing:-.05em;margin:0}#nums .n i{font-style:normal;font-size:90px;letter-spacing:-.02em}
+#cap{position:absolute;left:110px;top:0;height:1080px;width:920px;display:flex;flex-direction:column;justify-content:center}#cap p{font-size:36px;line-height:1.6;margin:30px 0 0;word-break:keep-all;color:#45596a}
+#win{position:absolute;right:130px;top:40px;width:600px;height:1000px;border:4px solid #112b3c;border-radius:26px;background:#fff;overflow:hidden}
+#win iframe{border:0;width:400px;height:666.7px;transform:scale(1.5);transform-origin:0 0}
+#wall iframe{position:absolute;left:0;top:0;border:0;width:1280px;height:720px;transform:scale(1.5);transform-origin:0 0}
+#tap{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;border:6px solid #112b3c;background:#ffffffb0;opacity:0;z-index:9}
+#end{display:flex;flex-direction:column;justify-content:center;padding:0 150px;background:#0f5a4c;color:#fff}#end h1{font-size:130px}#end p{font-size:44px;line-height:1.6;margin:36px 0 0}#end .src{color:#d3e6e0;font-size:30px}
+</style></head><body>
+<section class="s" id="open"><div><p>헬스장 1년 치를 먼저 냈습니다.<br>아직 못 받은 돈은</p><p class="n"></p></div><div id="strip"></div></section>
+<section class="s" id="nums"></section>
+<section class="s" id="main"><div id="cap"></div><div id="win"><iframe id="f" src="/"></iframe></div></section>
+<section class="s" id="wall"><iframe id="w" src="/"></iframe></section>
+<section class="s" id="end"><h1>먼저 낸 돈</h1><p>AI가 추천한 곳에 내기 전에, 내 돈부터 넣어 보세요.</p><p class="src" id="endsrc"></p></section>
+<div id="tap"></div>
+<script type="module">
+import { plan, won } from '/src/money.js';
+import { ticketsHtml } from '/src/view.js';
+const $=(s,r=document)=>r.querySelector(s);const f=$('#f'),w=$('#w');const D=()=>f.contentDocument;
+const wait=(ms)=>new Promise(r=>setTimeout(r,ms));
+const until=async(c,n=300)=>{for(let i=0;i<n;i++){const v=c();if(v)return v;await wait(50)}throw new Error('기다리다 멈춤: '+c)};
+const hide=(d)=>d.head.insertAdjacentHTML('beforeend','<style>html{scrollbar-width:none;scroll-behavior:auto!important}</style>');
+const go=async(p)=>{f.contentWindow.location.href=p;await wait(150);await until(()=>D()?.readyState==='complete'&&$('main',D())&&f.contentWindow.location.pathname===p);hide(D());await D().fonts.ready;await wait(250)};
+const ease=(x)=>x<=0?0:x>=1?1:1-(1-x)**3, soft=(x)=>x<=0?0:x>=1?1:x<.5?2*x*x:1-(2-2*x)**2/2;
+const top=(el)=>el.getBoundingClientRect().top+f.contentWindow.scrollY;
+let move=null;const scrollTo=(y,t,d=.9)=>{move={from:f.contentWindow.scrollY,to:Math.max(0,y),t,d}};
+let tapAt=null;const tap=(el,t)=>{const r=el.getBoundingClientRect(),b=$('#win').getBoundingClientRect();tapAt={x:b.left+4+(r.left+r.width/2)*1.5,y:b.top+4+(r.top+r.height/2)*1.5,t}};
+const cap=(h,p='')=>{$('#cap').innerHTML=`<h1>${h}</h1>${p?`<p>${p}</p>`:''}`};
+const scene=(id)=>document.querySelectorAll('.s').forEach(s=>s.classList.toggle('on',s.id===id));
+localStorage.clear();
+await until(()=>$('.box',D())&&$('#ai',D()));
+const ai=JSON.parse($('#ai',D()).textContent);
+const all=$('.fact .n',D()).textContent.match(/[\d,]+/g),from=$('.fact small',D()).textContent.split('.')[0];
+const week=from.split(',')[0];
+// 첫 장면: 표가 한 장씩 뜯긴다
+const P={trade:'gym',amount:1200000,months:12};const TEAR=[.35,.95,1.5,2.0];
+const openAt=(t)=>{const used=TEAR.filter(x=>t>=x).length;$('#strip').innerHTML=ticketsHtml(plan({...P,used}));$('#open .n').textContent=won(plan({...P,used}).ahead);
+  const live=ticketsHtml(plan({...P,used:0}));document.querySelectorAll('.fly').forEach(e=>e.remove());
+  TEAR.forEach((x,i)=>{const k=(t-x)/.75;if(k<0||k>=1)return;const r=$('#strip').querySelectorAll('.t')[i].getBoundingClientRect();const o=document.createElement('div');o.className='fly';o.innerHTML=live;const c=o.querySelectorAll('.t')[i].cloneNode(true);o.replaceChildren(c);$('#strip').append(o);
+    const a=Math.min(1,k/.22),b=Math.max(0,(k-.22)/.78);Object.assign(o.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',zIndex:8,transform:`translate(${a*14+b*90}px,${-a*26+b*b*900}px) rotate(${a*7+b*34}deg)`});c.style.width='100%'})};
+$('#nums').innerHTML=`<h1>AI에게 어디가 좋은지 물었더니</h1><p class="n">${all[0]}개<i> 가운데 </i>${all[1]}개</p><h1>환불이나 위약금을 말한 답</h1><p class="src">GenRank.com ${from}</p>`;
+$('#endsrc').textContent=`AI의 답: GenRank.com ${week}. 회사 수치: 금융감독원 DART. 영업 상태: 국세청. 만드는 데 AI를 썼습니다.`;
+const chosen=ai.trades.gym.list.findIndex(b=>b.c);let brand,cv,anim=new Map();
+const A=[
+ [0,()=>scene('open')],
+ [4,()=>scene('nums')],
+ [8.5,async()=>{await go('/');scene('main');cap('AI가 추천한 곳을 고릅니다','이번 주 AI의 답과 출처가 바로 붙어 있습니다.')}],
+ [10.3,(t)=>{brand=D().querySelectorAll('[name=brand]')[Math.max(0,chosen)];tap(brand.parentElement,t)}],
+ [10.6,()=>brand.click()],
+ [13.2,(t)=>{scrollTo(top($('.money',D()))-90,t);cap('내 돈을 넣고 쓴 만큼 뜯습니다','못 받은 돈이 아래에서 바로 바뀝니다.')}],
+ [15,(t)=>tap(D().querySelectorAll('.t')[6],t)],
+ [15.3,()=>D().querySelectorAll('.t')[6].click()],
+ [18,(t)=>{tap(D().querySelector('[name=pay][value="12"]').parentElement,t)}],
+ [18.3,()=>{D().querySelector('[name=pay][value="12"]').click();cap('나눠 내면 먼저 낸 돈이 줄어듭니다','할부, 달 수, 금액을 바꿀 때마다 다시 셈합니다.')}],
+ [21.5,(t)=>{scrollTo(top($('.tell',D()))-20,t,1);cap('그만둘 때 돌려받는 기준까지','공정위 고시와 법령 원문으로 이어집니다.')}],
+ [25.5,(t)=>{scrollTo(top($('[data-copy]',D()))-430,t,1.1);cap('내기 전에 물어볼 말을 복사합니다','고른 곳과 금액에 맞춰 바뀝니다.')}],
+ [27.6,(t)=>tap($('[data-copy]',D()),t)],
+ [27.9,()=>{$('[data-copy]',D()).closest('li').querySelector('.said').textContent='복사했습니다. 상담 창에 붙여 넣으세요.'}],
+ [30.5,async()=>{const d=w.contentDocument;hide(d);const s=$('.wall',d);w.contentWindow.scrollTo(0,s.getBoundingClientRect().top+w.contentWindow.scrollY-24);cv=$('canvas',d);await until(()=>cv.drawAt);await wait(500);d.dispatchEvent(new w.contentWindow.CustomEvent('plan',{detail:plan({...P,used:4})}));cv.drawAt(0);scene('wall')}],
+ [39,async()=>{await go('/number/');scene('main');cap('동네 가게는 계약서의 번호로','국세청에 물어보고, 넣은 번호는 저장하지 않습니다.')}],
+ [41.4,(t)=>tap($('[data-biz] button',D()),t)],
+ [41.7,async()=>{$('[data-biz] button',D()).click();await until(()=>/등록/.test($('#biz .big',D())?.textContent??''))}],
+ [45,()=>scene('end')],
+];
+window.LENGTH=48.5;let done=0;const NUM=ai.trades.gym.list[Math.max(0,chosen)]?.c?.biz??'';const numText=NUM&&`${NUM.slice(0,3)}-${NUM.slice(3,5)}-${NUM.slice(5)}`;
+window.frame=async(t)=>{
+  while(done<A.length&&A[done][0]<=t+1e-6){const a=A[done++];await a[1](a[0]);}
+  if(t<4)openAt(t);
+  if(t>=30.5&&t<39)cv.drawAt(soft((t-31.3)/5.4));
+  if(t>=39.6&&t<41.4)$('[data-biz] input',D()).value=numText.slice(0,Math.ceil(numText.length*Math.min(1,(t-39.6)/1.2)));
+  for(const a of D()?.getAnimations?.()??[]){if(!anim.has(a)){anim.set(a,t);a.pause()}a.currentTime=Math.min((t-anim.get(a))*1000,a.effect.getComputedTiming().endTime);if((t-anim.get(a))*1000>a.effect.getComputedTiming().endTime)a.finish()}
+  if(move){f.contentWindow.scrollTo(0,move.from+(move.to-move.from)*ease((t-move.t)/move.d));if(t>move.t+move.d)move=null}
+  const k=tapAt?(t-tapAt.t):9;const e=$('#tap');e.style.opacity=k<.6?1-Math.max(0,(k-.25)/.35):0;if(tapAt){e.style.left=tapAt.x+'px';e.style.top=tapAt.y+'px';e.style.transform=`scale(${1.35-.35*ease(k/.25)})`}
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+};
+window.ready=true;
+</script></body></html>
