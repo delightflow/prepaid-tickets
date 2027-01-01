@@ -1,0 +1,21 @@
+{
+  "name": "prepaid-tickets",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "collect": "node scripts/collect.js",
+    "reports": "node scripts/reports.js",
+    "build": "node scripts/build.js",
+    "check": "node scripts/check-site.js",
+    "start": "node scripts/serve.js",
+    "test": "node --test \"tests/*.test.js\""
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "subset-font": "^2.10.0"
+  }
+}
