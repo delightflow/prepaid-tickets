@@ -8,7 +8,7 @@ h1{font-size:80px;line-height:1.3;word-break:keep-all}
 .src{font-size:40px;margin-top:40px;color:#45596a}
 #open{background:#0f5a4c;color:#fff;display:flex;align-items:center;gap:70px;padding:0 100px}
 #open>div:first-child{width:760px}#open p{font-size:48px;line-height:1.5;margin:0}#open .n{font-size:128px;line-height:1.2;font-weight:700;letter-spacing:-.04em;white-space:nowrap}
-#open .strip{width:890px;grid-template-columns:repeat(4,1fr)}#open .t{height:270px;padding:24px 26px;-webkit-mask-size:51% 24px;mask-size:51% 24px}#open .t b{font-size:76px}#open .t span{font-size:32px}
+#open .strip{width:890px;grid-template-columns:repeat(4,1fr)!important}#open .t{height:270px;padding:24px 26px;-webkit-mask-size:51% 24px;mask-size:51% 24px}#open .t b{font-size:76px}#open .t span{font-size:32px}
 #nums{display:flex;flex-direction:column;justify-content:center;padding:0 150px}#nums .n{font-size:190px;line-height:1.15;font-weight:700;letter-spacing:-.05em;margin:0}#nums .n i{font-style:normal;font-size:90px;letter-spacing:-.02em}
 #cap{position:absolute;left:80px;top:0;height:1080px;width:800px;display:flex;flex-direction:column;justify-content:center}#cap p{font-size:46px;line-height:1.5;margin:30px 0 0;word-break:keep-all;color:#45596a}
 #win{position:absolute;right:60px;top:0;width:900px;height:1080px;border:0 solid #112b3c;border-width:0 4px;background:#fff;overflow:hidden}
@@ -17,11 +17,11 @@ h1{font-size:80px;line-height:1.3;word-break:keep-all}
 #tap{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;border:6px solid #112b3c;background:#ffffffb0;opacity:0;z-index:9}
 #end{display:flex;flex-direction:column;justify-content:center;padding:0 150px;background:#0f5a4c;color:#fff}#end h1{font-size:130px}#end p{font-size:44px;line-height:1.6;margin:36px 0 0}#end .src{color:#d3e6e0;font-size:38px}
 </style></head><body>
-<section class="s" id="open"><div><p>헬스장 1년 치를 먼저 냈습니다.<br>아직 못 받은 돈은</p><p class="n"></p></div><div id="strip"></div></section>
+<section class="s" id="open"><div><p>헬스장 1년 치를 먼저 냅니다.<br>회사 장부의 ‘부채’ 칸에<br>남은 내 돈은</p><p class="n"></p></div><div id="strip"></div></section>
 <section class="s" id="nums"></section>
 <section class="s" id="main"><div id="cap"></div><div id="win"><iframe id="f" src="/"></iframe></div></section>
 <section class="s" id="wall"><iframe id="w" src="/"></iframe></section>
-<section class="s" id="end"><h1>먼저 낸 돈</h1><p>AI가 추천한 곳에 내기 전에, 내 돈부터 넣어 보세요.</p><p class="src" id="endsrc"></p></section>
+<section class="s" id="end"><h1>먼저 낸 돈</h1><p>카드를 꺼내기 전에, 내 돈이 적힐 줄부터 보세요.</p><p class="src" id="endsrc"></p></section>
 <div id="tap"></div>
 <script type="module">
 import { plan, won } from '/src/money.js';
@@ -29,7 +29,7 @@ import { ticketsHtml } from '/src/view.js';
 const $=(s,r=document)=>r.querySelector(s);const f=$('#f'),w=$('#w');const D=()=>f.contentDocument;
 const wait=(ms)=>new Promise(r=>setTimeout(r,ms));
 const until=async(c,n=300)=>{for(let i=0;i<n;i++){const v=c();if(v)return v;await wait(50)}throw new Error('기다리다 멈춤: '+c)};
-const hide=(d)=>d.head.insertAdjacentHTML('beforeend','<style>html{scrollbar-width:none;scroll-behavior:auto!important}</style>');
+const hide=(d)=>d.head.insertAdjacentHTML('beforeend','<style>html{scrollbar-width:none;scroll-behavior:auto!important}.line:not(:last-child) :is(.who,.num){filter:blur(5px)}</style>');
 const go=async(p)=>{f.contentWindow.location.href=p;await wait(150);await until(()=>D()?.readyState==='complete'&&$('main',D())&&f.contentWindow.location.pathname===p);hide(D());await D().fonts.ready;await wait(250)};
 const ease=(x)=>x<=0?0:x>=1?1:1-(1-x)**3, soft=(x)=>x<=0?0:x>=1?1:x<.5?2*x*x:1-(2-2*x)**2/2;
 const top=(el)=>el.getBoundingClientRect().top+f.contentWindow.scrollY;
@@ -40,32 +40,35 @@ const scene=(id)=>document.querySelectorAll('.s').forEach(s=>s.classList.toggle(
 localStorage.clear();
 await until(()=>$('.box',D())&&$('#ai',D()));
 const ai=JSON.parse($('#ai',D()).textContent);
-const all=$('.fact .n',D()).textContent.match(/[\d,]+/g),from=$('.fact small',D()).textContent.split('.')[0];
-const week=from.split(',')[0];
+const all=$('.fact .n',D()).textContent.match(/[\d,]+/g);
+const week=$('.fact small',D()).textContent.split(',')[0];
 // 첫 장면: 표가 한 장씩 뜯긴다
 const P={trade:'gym',amount:1200000,months:12};const TEAR=[.35,.95,1.5,2.0];
 const openAt=(t)=>{const used=TEAR.filter(x=>t>=x).length;$('#strip').innerHTML=ticketsHtml(plan({...P,used}));$('#open .n').textContent=won(plan({...P,used}).ahead);
   const live=ticketsHtml(plan({...P,used:0}));document.querySelectorAll('.fly').forEach(e=>e.remove());
   TEAR.forEach((x,i)=>{const k=(t-x)/.75;if(k<0||k>=1)return;const r=$('#strip').querySelectorAll('.t')[i].getBoundingClientRect();const o=document.createElement('div');o.className='fly';o.innerHTML=live;const c=o.querySelectorAll('.t')[i].cloneNode(true);o.replaceChildren(c);$('#strip').append(o);
     const a=Math.min(1,k/.22),b=Math.max(0,(k-.22)/.78);Object.assign(o.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',zIndex:8,transform:`translate(${a*14+b*90}px,${-a*26+b*b*900}px) rotate(${a*7+b*34}deg)`});c.style.width='100%'})};
-$('#nums').innerHTML=`<h1>AI에게 어디가 좋은지 물었더니</h1><p class="n">${all[0]}개<i> 가운데 </i>${all[1]}개</p><h1>환불이나 위약금을 말한 답</h1><p class="src">GenRank.com ${from}</p>`;
+$('#nums').innerHTML=`<h1>헬스장, 학원, 결혼정보를 AI에게 물었더니</h1><p class="n">${all[0]}개<i> 가운데 </i>${all[1]}개</p><h1>선수금이나 선수수익을 말한 답</h1><p class="src">상조를 물은 답은 ${D().querySelectorAll('.fact strong')[2].textContent}입니다. GenRank.com ${week}</p>`;
 $('#endsrc').textContent=`AI의 답: GenRank.com ${week}. 회사 수치: 금융감독원 DART. 영업 상태: 국세청. 만드는 데 AI를 썼습니다.`;
-const list=ai.trades.gym.list;const chosen=list.findIndex(b=>b.says&&!b.c);let brand,cv,anim=new Map();
+const list=ai.trades.gym.list;let cv,anim=new Map();
+const tk=(i)=>D().querySelectorAll('.t')[i],tr=(i)=>D().querySelectorAll('[name=trade]')[i];
 const A=[
  [0,()=>scene('open')],
  [4,()=>scene('nums')],
- [8.5,async()=>{await go('/');scene('main');const h=$('.ai h2',D());D().defaultView.scrollTo(0,top(h)-14);cap('AI가 추천한 곳을 고릅니다','이번 주 AI의 답과 출처가 바로 붙어 있습니다.')}],
- [10.3,(t)=>{brand=D().querySelectorAll('[name=brand]')[Math.max(0,chosen)];tap(brand.parentElement,t)}],
- [10.6,()=>brand.click()],
- [13.2,(t)=>{scrollTo(top($('.money',D()))+22,t);cap('내 돈을 넣고 쓴 만큼 뜯습니다','못 받은 돈이 아래에서 바로 바뀝니다.')}],
- [15,(t)=>tap(D().querySelectorAll('.t')[6],t)],
- [15.3,()=>D().querySelectorAll('.t')[6].click()],
- [18,(t)=>{tap(D().querySelector('[name=pay][value="12"]').parentElement,t)}],
- [18.3,()=>{D().querySelector('[name=pay][value="12"]').click();cap('나눠 내면 먼저 낸 돈이 줄어듭니다','12달 할부로 바꿨습니다.')}],
- [21.5,(t)=>{scrollTo(top($('.tell',D()))-20,t,1);cap('그만두면 얼마가 오가는지','이미 낸 돈에서 쓴 몫과 위약금을 뺍니다.')}],
- [25.5,(t)=>{scrollTo(top($('[data-copy]',D()))-335,t,1.1);cap('내기 전에 물어볼 말을 복사합니다','고른 곳과 금액에 맞춰 바뀝니다.')}],
- [27.6,(t)=>tap($('[data-copy]',D()),t)],
- [27.9,()=>{$('[data-copy]',D()).closest('li').querySelector('.said').textContent='복사했습니다. 상담 창에 붙여 넣으세요.'}],
+ [8.5,async()=>{await go('/');scene('main');D().defaultView.scrollTo(0,top($('.sheet',D()))-62);cap('감사보고서의 부채 줄 아래에 내 돈을 적습니다','회사 이름과 금액은 영상에서만 흐리게 했습니다.')}],
+ [12.2,(t)=>{scrollTo(top($('.mine',D()))-60,t);cap('표를 누르면 한 달씩 매출로 넘어갑니다','부채 칸에 남은 내 돈이 바로 줄어듭니다.')}],
+ [13.8,(t)=>tap(tk(2),t)],
+ [14.1,()=>tk(2).click()],
+ [16.2,(t)=>tap(tk(6),t)],
+ [16.5,()=>tk(6).click()],
+ [19,(t)=>{scrollTo(top($('.desk',D()))-4,t,.8)}],
+ [20,(t)=>tap(tr(2).parentElement,t)],
+ [20.3,()=>{tr(2).click();cap('상조는 다릅니다','장례를 치르기 전까지 매출로 넘어가지 않습니다.')}],
+ [21.6,(t)=>scrollTo(top($('[data-live]',D()))-400,t,1)],
+ [25,(t)=>{tr(0).click();D().defaultView.scrollTo(0,top($('[data-ask]',D()))-10);cap('상담 창에 보낼 말을 복사합니다','고른 업종과 금액에 맞춰 바뀝니다.')}],
+ [26.6,(t)=>scrollTo(top($('[data-copy]',D()))-335,t,.8)],
+ [28,(t)=>tap($('[data-copy]',D()),t)],
+ [28.3,()=>{$('.said',D()).textContent='복사했습니다. 상담 창에 붙여 넣으세요.'}],
  [30.5,async()=>{const d=w.contentDocument;hide(d);const s=$('.wall',d);w.contentWindow.scrollTo(0,s.getBoundingClientRect().top+w.contentWindow.scrollY-8);cv=$('canvas',d);await until(()=>cv.drawAt);await wait(500);d.dispatchEvent(new w.contentWindow.CustomEvent('plan',{detail:plan({...P,used:4})}));cv.drawAt(0);scene('wall')}],
  [39,async()=>{await go('/number/');scene('main');cap('동네 가게는 계약서의 번호로','국세청에 물어보고, 넣은 번호는 저장하지 않습니다.')}],
  [41.4,(t)=>tap($('[data-biz] button',D()),t)],
