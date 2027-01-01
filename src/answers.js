@@ -20,6 +20,8 @@ export function sentences(text) {
 
 const hits = (t, s) => t.re.test(s) && !t.not?.test(s);
 const CHECK = /확인|물어|비교|따져|점검|체크|살펴|고려/; // 사람에게 확인을 맡기는 말
+/** 회사가 먼저 받은 돈을 적는 장부 줄의 이름 */
+export const BOOK = /선수금|선수수익|계약부채/;
 const RATE = /위약금\s?\d+\s?%|\d+\s?%의?\s?위약금/; // 얼마를 빼는지 숫자로 말한 답
 
 // 곳마다 싣는 말은 값, 계약, 지점, 여는 시간처럼 고르는 데 쓸 것만. 평가와 순위, 나쁜 말은 싣지 않는다.
@@ -30,7 +32,7 @@ const LOOSE = /언급|거론|추천|꼽|순위|\d위|최고|최대|가장|후보
 export const lead = (name, s) => (LOOSE.test(s) || !s.startsWith(name) ? Infinity : COST.test(s) ? s.length : PLACE.test(s) ? 1000 + s.length : Infinity);
 
 export function summarize(results, { week, trade }) {
-  const count = () => ({ answers: 0, any: 0, check: 0, rate: 0, ...Object.fromEntries(Object.keys(TOPICS).map((k) => [k, 0])) });
+  const count = () => ({ answers: 0, any: 0, check: 0, rate: 0, book: 0, ...Object.fromEntries(Object.keys(TOPICS).map((k) => [k, 0])) });
   const counts = { all: count() };
   const questions = [], said = [];
   const models = new Set();
@@ -47,7 +49,7 @@ export function summarize(results, { week, trade }) {
       models.add(a.model_id);
       const list = sentences(a.response_text);
       const hit = Object.entries(TOPICS).filter(([, t]) => list.some((s) => hits(t, s))).map(([k]) => k);
-      for (const c of [counts.all, counts[key] ??= count()]) { c.answers++; if (hit.length) c.any++; for (const k of hit) c[k]++; if (list.some((s) => hits(TOPICS.back, s) && CHECK.test(s))) c.check++; if (list.some((s) => RATE.test(s))) c.rate++; }
+      for (const c of [counts.all, counts[key] ??= count()]) { c.answers++; if (hit.length) c.any++; for (const k of hit) c[k]++; if (list.some((s) => hits(TOPICS.back, s) && CHECK.test(s))) c.check++; if (list.some((s) => RATE.test(s))) c.rate++; if (list.some((s) => BOOK.test(s))) c.book++; }
       for (const s of list) { const topics = Object.keys(TOPICS).filter((k) => hits(TOPICS[k], s)); if (topics.length && s.length >= 12 && s.length <= 120 && !/[\[\]|]/.test(s) && !names.some((x) => s.includes(x))) said.push({ question: r.question.slug, trade: key, model: model.get(a.model_id) ?? a.model_id, topics, text: s }); }
       for (const e of new Map((a.entities ?? []).filter((e) => e.role === 'answer').map((e) => [e.slug, e])).values()) {
         const b = brands.get(e.slug) ?? { slug: e.slug, name: e.name, n: 0 };

@@ -21,7 +21,7 @@ test('답 하나는 문장이 여럿이어도 한 번만 세고, 이름은 답�
     answer('m', '시설이 넓습니다.', [a, { slug: 's', name: '출처', role: 'source' }]),
     answer('m', '', [a]),
   ] }], { week: '2026-12-27', trade: new Map([['q', 'gym']]) });
-  assert.deepEqual(r.counts.gym, { answers: 2, any: 1, check: 1, rate: 0, back: 1, ahead: 0, guard: 0 });
+  assert.deepEqual(r.counts.gym, { answers: 2, any: 1, check: 1, rate: 0, book: 0, back: 1, ahead: 0, guard: 0 });
   assert.deepEqual(r.questions[0].brands, [{ slug: 'a', name: '가나짐', n: 2 }]);
   assert.equal(r.said.length, 2);
   assert.equal(r.said[0].model, '모델');
