@@ -2,7 +2,7 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import subsetFont from 'subset-font';
-import { lead, TOPICS } from '../src/answers.js';
+import { lead, TOPICS, WORDS } from '../src/answers.js';
 import { SKIP, TRADES } from '../src/trades.js';
 import { big, SOURCES, won } from '../src/money.js';
 import { bookHtml, boxHtml, brandUrl, categoryUrl, dayText, esc, from, GENRANK, out, questionUrl, reportUrl, subject, weekShort, weekText } from '../src/view.js';
@@ -84,8 +84,8 @@ const funeral = companies.filter((c) => c.trade === 'funeral').reduce((a, c) => 
 const all = raw.counts?.all;
 const coverage = `${weekText(week)}, 질문 ${n(raw.questions.length)}개에 AI가 한 답 ${n(all.answers)}개`;
 
-const rest = ['gym', 'class', 'match'].map((k) => raw.counts[k]).reduce((a, c) => ({ answers: a.answers + c.answers, book: a.book + c.book }), { answers: 0, book: 0 });
-const bookRows = `<ul class="rows">${Object.entries(TRADES).map(([k, t]) => `<li><b>${link(cPath(k), `${t.name}`)}</b><span>선수금·선수수익을 말한 답</span><i><strong>${n(raw.counts[k].answers)}개 중 ${n(raw.counts[k].book)}개</strong><br> ${from(categoryUrl(t.roots[0]), week)}</i></li>`).join('')}</ul>`;
+const rest = ['gym', 'class', 'match'].map((k) => raw.counts[k]).reduce((a, c) => ({ answers: a.answers + c.answers, book: a.book + c.book, loosely: a.loosely + c.loosely, guard: a.guard + c.guard }));
+const bookRows = `<ul class="rows">${Object.entries(TRADES).map(([k, t]) => `<li><b>${link(cPath(k), `${t.name}`)}</b><span>먼저 낸 돈의 낱말이 나온 답</span><i><strong>${n(raw.counts[k].answers)}개 중 ${n(raw.counts[k].book)}개</strong><br> ${from(categoryUrl(t.roots[0]), week)}</i></li>`).join('')}</ul>`;
 const questions = [...raw.questions].sort((a, b) => b.answers - a.answers);
 // 업종마다 번갈아 놓아 처음 보이는 몇 줄에 네 업종이 모두 나오게 한다.
 const mixed = (list) => { const by = Object.keys(TRADES).map((k) => list.filter((x) => x.trade === k)); return Array.from({ length: Math.max(...by.map((x) => x.length)) }, (_, i) => by.map((x) => x[i])).flat().filter(Boolean); };
@@ -95,14 +95,14 @@ page({
   title: `${NAME}: 내가 낼 120만 원은 회사 장부의 부채 칸에 적힙니다`,
   desc: '헬스장, 학원, 상조, 결혼정보에 카드를 긁기 전에 여는 장부. 감사보고서의 선수금 줄 아래에 내 돈을 적어 보고, 한 달 쓸 때마다 매출로 넘어가는 것을 눌러 봅니다.',
   og: ['내가 낼 120만 원,\n장부에는 부채로'],
-  body: `<div class="intro"><p class="scene">새해 첫 주, 헬스장 상담실. “오늘까지 12개월 120만 원”을 듣고 카드를 꺼내기 직전에.</p><h1>내가 낼 120만&nbsp;원, <span class="keep">장부에는 ‘부채’로 적힙니다</span></h1></div>
+  body: `<div class="intro"><p class="scene">새해 첫 주 헬스장 상담실, 카드를 꺼내기 직전.</p><h1>내가 낼 120만&nbsp;원, <span class="keep">장부에는 ‘부채’로 적힙니다</span></h1></div>
 <p id="again" class="again" hidden></p>
 ${box('gym', { open: true })}
 <nav class="jump" aria-label="바로 가기"><b>바로 가기</b>${Object.entries(TRADES).map(([k, t]) => link(cPath(k), t.name)).join('')}${link('q/', `질문 ${raw.questions.length}개`)}${link('b/', `이름 ${shown.length}곳`)}${mixed(shown).slice(0, 4).map((b) => link(bPath(b.slug), esc(b.name))).join('')}${mixed(questions).slice(0, 2).map((q) => link(qPath(q.slug), esc(q.text))).join('')}</nav>
-<section class="fact"><p class="n">${n(rest.answers)}개 가운데 ${n(rest.book)}개</p><h2>헬스장, 학원, 결혼정보 답에서 이 줄을 말한 수</h2><p>상조를 물으면 AI 답 ${n(raw.counts.funeral.answers)}개 가운데 ${n(raw.counts.funeral.book)}개가 선수금을 말합니다. 나머지 세 업종의 회사도 같은 줄을 공시하지만, 어디가 좋은지 물은 답에는 그 말이 ${rest.book ? '드뭅니다' : '한 번도 없었습니다'}.</p>${bookRows}<p><small>${coverage}. 환불이나 위약금을 말한 답은 ${n(all.back)}개입니다. ${link('about/', '세는 방법')}</small></p></section>
-<section id="find"><h2>낼 곳이나 질문으로 찾기</h2><p>AI 답에 나온 이름과 사람들이 물은 질문마다 쪽이 있습니다. 나온 횟수는 품질이나 판매 순위가 아닙니다.</p>${finder([...mixed(shown).slice(0, 4).map(brandRow), ...mixed(questions).slice(0, 4).map((q) => questionRow(q)), ...mixed(shown).slice(4).map(brandRow), ...mixed(questions).slice(4).map((q) => questionRow(q))], 8)}</section>
-<section id="number"><h2>동네 가게라면 계약서의 번호부터</h2><p>영수증이나 계약서에 적힌 사업자등록번호 열 자리를 넣으면, 지금 영업하는 사업자로 등록돼 있는지 국세청에 물어봅니다.</p>${bizForm()}</section>
-${wall(totalAhead, `${companies.length}개 회사의 이 줄을 더하면 ${big(totalAhead)}`, `<p>감사보고서와 사업보고서에서 확인한 회사들이 2025년 말까지 받았고 아직 서비스로 주지 않은 돈입니다. 이 가운데 ${big(funeral)}은 장례 때까지 맡아 두는 상조 두 곳의 돈입니다. 위에 넣은 내 표로 바꾸면 이만큼입니다.</p>`)}`,
+<section class="fact"><p class="n">${n(rest.answers)}개 가운데 ${n(rest.book)}개</p><h2>헬스장, 학원, 결혼정보 답에 ‘선수금’ 같은 낱말이 나온 수</h2><p>상조를 물으면 ${n(raw.counts.funeral.answers)}개 가운데 ${n(raw.counts.funeral.book)}개에 나옵니다.</p>${bookRows}<p><small>센 낱말: ${WORDS.join(', ')}. ‘먼저 내고’처럼 풀어 쓴 답 ${n(rest.loosely)}개와 폐업·보증보험을 말한 답 ${n(rest.guard)}개는 따로 셌습니다. ${coverage}. ${link('about/', '세는 방법')}</small></p></section>
+<section id="find"><h2>낼 곳이나 질문으로 찾기</h2><p>나온 횟수는 품질이나 판매 순위가 아닙니다.</p>${finder([...mixed(shown).slice(0, 4).map(brandRow), ...mixed(questions).slice(0, 4).map((q) => questionRow(q)), ...mixed(shown).slice(4).map(brandRow), ...mixed(questions).slice(4).map((q) => questionRow(q))], 8)}</section>
+<section id="number"><h2>동네 가게라면 계약서의 번호부터</h2><p>사업자등록번호 열 자리로 지금 영업하는 곳인지 국세청에 물어봅니다.</p>${bizForm()}</section>
+${wall(totalAhead, `${companies.length}개 회사의 이 줄을 더하면 ${big(totalAhead)}`, `<p>2025년 말까지 받고 아직 서비스로 주지 않은 돈입니다. ${big(funeral)}은 상조 두 곳의 돈입니다. 내 표로 바꾸면 이만큼입니다.</p>`)}`,
 });
 
 page({
@@ -132,7 +132,7 @@ for (const [k, t] of Object.entries(TRADES)) {
 <section><h2>${guard[k][0]}</h2><p>${guard[k][1]}</p></section>
 <section><h2>AI 답에 나온 곳</h2><p>나온 횟수는 품질이나 판매 순위가 아닙니다. ${from(categoryUrl(t.roots[0]), week)}</p><ul class="rows">${inTrade(k).slice(0, 30).map(brandRow).join('')}</ul></section>
 <section><h2>사람들이 AI에게 묻는 말</h2><ul class="rows">${qs.map((q) => questionRow(q)).join('')}</ul></section>
-${c ? `<section><h2>AI가 먼저 내는 돈을 두고 한 말</h2><p>${t.name} 질문의 답 ${n(c.answers)}개 가운데 선수금이나 선수수익을 말한 답은 ${n(c.book)}개, 환불이나 위약금을 말한 답은 ${n(c.back)}개입니다. ${from(categoryUrl(t.roots[0]), week)}</p>${said(pick(raw.said.filter((s) => s.trade === k), 4))}</section>` : ''}`,
+${c ? `<section><h2>AI가 먼저 내는 돈을 두고 한 말</h2><p>${t.name} 질문의 답 ${n(c.answers)}개 가운데 선수금, 선납처럼 먼저 낸 돈을 가리키는 낱말이 나온 답은 ${n(c.book)}개, 환불이나 위약금을 말한 답은 ${n(c.back)}개입니다. ${from(categoryUrl(t.roots[0]), week)}</p>${said(pick(raw.said.filter((s) => s.trade === k), 4))}</section>` : ''}`,
   });
 }
 
@@ -188,7 +188,7 @@ page({ path: 'about/', title: `계산과 숫자의 근거 | ${NAME}`, desc: '남
 <table><caption>원문과 맞춘 ${companies.length}개 회사</caption><tbody>${companies.map((c) => `<tr><th>${esc(c.brands[0])}</th><td>${esc(c.corp)}<br>${c.ahead.accounts.map((a) => `${esc(a.name)} ${won(a.now)}`).join('<br>')}<br>${out(reportUrl(c.ahead.report), `DART ${esc(c.ahead.title)}`)}${c.ahead.where ? `, ${esc(c.ahead.where)}` : ''}</td></tr>`).join('')}</tbody></table>
 <p>모두 2025년 12월 31일 기준입니다. 많고 적음은 회사의 크기와 받는 방식에 따라 다르며 좋고 나쁨을 뜻하지 않습니다.</p></section>
 <section><h2>AI의 답</h2><p>GenRank.com이 매주 같은 질문을 AI 여섯 곳에 묻고 공개하는 답을 API로 받습니다. 먼저 내는 업종 네 가지의 질문만 골라, 답의 본문에 아래 말이 나오는지 셌습니다. 출처 목록은 뺐습니다. 쓰지 않은 장례용품이나 취업 보장의 환불, 출석하면 돌려주는 환급반 이야기도 뺐습니다. 무료 과정이나 추모공원처럼 돈을 먼저 내는 곳이 아닐 수 있는 이름은 고르는 칸에 넣지 않았습니다.</p>
-<table><tbody><tr><th>읽은 답</th><td>${coverage}</td></tr>${Object.entries(TOPICS).map(([k, t]) => `<tr><th>${t.name}</th><td>답 ${n(all[k])}개</td></tr>`).join('')}<tr><th>선수금·선수수익·계약부채</th><td>답 ${n(all.book)}개</td></tr><tr><th>위의 세 묶음 중 하나라도</th><td>답 ${n(all.any)}개</td></tr><tr><th>환불을 확인하라는 말</th><td>답 ${n(all.check)}개</td></tr><tr><th>위약금을 숫자로</th><td>답 ${n(all.rate)}개</td></tr></tbody></table>
+<table><tbody><tr><th>읽은 답</th><td>${coverage}</td></tr>${Object.entries(TOPICS).map(([k, t]) => `<tr><th>${t.name}</th><td>답 ${n(all[k])}개</td></tr>`).join('')}<tr><th>먼저 낸 돈을 가리키는 낱말</th><td>답 ${n(all.book)}개. ${WORDS.join(', ')} 가운데 하나라도</td></tr><tr><th>낱말 없이 풀어 쓴 말</th><td>답 ${n(all.loosely)}개. ‘먼저 내고’, ‘먼저 결제해’처럼</td></tr><tr><th>위의 세 묶음 중 하나라도</th><td>답 ${n(all.any)}개</td></tr><tr><th>환불을 확인하라는 말</th><td>답 ${n(all.check)}개</td></tr><tr><th>위약금을 숫자로</th><td>답 ${n(all.rate)}개</td></tr></tbody></table>
 <p>이 숫자는 저희가 센 것이고 GenRank.com의 발표가 아닙니다. AI가 권했다는 것은 품질이나 판매 순위가 아닙니다. ${out(GENRANK, '출처: GenRank.com')}</p></section>
 <section><h2>새 주가 나오면</h2><p>GenRank.com의 한국어 측정은 주마다 나옵니다. 이 화면은 여섯 시간에 한 번까지 새 주가 나왔는지 GenRank.com에 물어보고, 맨 위의 측정 주 줄에 결과를 적습니다. 새 주의 답을 받아 다시 세고 쪽을 만드는 일은 명령 하나로 하며, 받지 못하면 저장해 둔 주를 그대로 보여 줍니다.</p></section>
 <section id="states"><h2>자료가 없거나 늦을 때 보이는 말</h2><table><tbody>${[['GenRank.com에 새 주가 나옴', FRESH.newer('1월 3일 주')], ['GenRank.com의 답이 3초 넘게 늦음', FRESH.slow], ['GenRank.com API가 오류를 냄', FRESH.error('RATE_LIMITED')], ['찾는 이름이 없음', NONE('가나짐')], ['공시와 잇지 못한 곳', '운영사는 공시 자료와 잇지 못했습니다. 계약서의 사업자등록번호로 확인하세요.'], ['금액을 비움', '먼저 낼 돈을 넣어 주세요'], ['국세청의 답이 늦음', '국세청의 답이 늦습니다. 조금만 더 기다려 주세요.'], ['국세청 API가 오류를 냄', '지금은 국세청에 물어볼 수 없습니다. 홈택스의 사업자상태 조회에서 같은 번호를 넣어 보세요.']].map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</tbody></table></section>
@@ -216,10 +216,10 @@ const html = (p) => `<!doctype html>
 <title>${esc(p.title)}</title><meta name="description" content="${esc(p.desc)}">
 ${p.noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${ORIGIN}${BASE}${p.path}">${structured(p)}`}
 <meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(p.title)}"><meta property="og:description" content="${esc(p.desc)}"><meta property="og:url" content="${ORIGIN}${BASE}${p.path}"><meta property="og:image" content="${ORIGIN}${BASE}${ogName(p)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#eef4f1"><link rel="icon" href="${BASE}icon.svg"><link rel="preload" href="${BASE}fonts/sans-700.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${BASE}style.css"><script type="module" src="${BASE}app.js"></script></head>
+<meta name="theme-color" content="#eef4f1"><link rel="icon" href="${BASE}icon.svg"><link rel="preload" href="${BASE}fonts/sans-700.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${BASE}style.css"><script>document.documentElement.className='js'</script><script type="module" src="${BASE}app.js" onerror="document.documentElement.className=''"></script></head>
 <body><header class="top"><a class="mark" href="${BASE}">${NAME}</a><nav>${link('b/', '찾기')}${link('number/', '번호 확인')}${link('mine/', '담아 둔 표')}</nav></header>
-<main>${raw.example ? '<p class="late"><b>시험용 예시 자료입니다.</b> 추천된 이름, AI의 답, 횟수는 지어낸 것이고 GenRank.com의 자료가 아닙니다.</p>' : ''}${late}<p class="fresh" data-week="${week}" role="status">${FRESH.kept(weekShort(week))} ${out(GENRANK, 'GenRank.com')}</p>${p.body}</main>
-<footer><p>출처: ${out(GENRANK, 'GenRank.com')}(${weekText(week)}), ${out('https://dart.fss.or.kr/', '금융감독원 DART')}, 국세청</p><p>AI가 권했다는 것은 품질이나 판매 순위가 아닙니다. 계산은 참고용이고 법률 자문이 아닙니다.</p><p>${link('about/', '계산과 숫자의 근거')}</p></footer></body></html>`;
+<main>${raw.example ? '<p class="late"><b>시험용 예시 자료입니다.</b> 추천된 이름, AI의 답, 횟수는 지어낸 것이고 GenRank.com의 자료가 아닙니다.</p>' : ''}${late}<p class="fresh" data-week="${week}" role="status">${out(GENRANK, 'GenRank.com')} <span>${FRESH.kept(weekShort(week))}</span></p>${p.body}</main>
+<footer><p>출처: ${out(GENRANK, 'GenRank.com')}(${weekText(week)}), ${out('https://dart.fss.or.kr/', '금융감독원 DART')}, 국세청</p><p>AI가 권했다는 것은 품질이나 판매 순위가 아닙니다. 계산은 참고용이고 법률 자문이 아닙니다.</p><p>${link('about/', '계산과 숫자의 근거')} · <a href="${BASE}about/#states">자료가 없거나 늦을 때</a></p></footer></body></html>`;
 
 await rm(DIST, { recursive: true, force: true });
 for (const d of ['og', 'src', 'fonts']) await mkdir(`${DIST}/${d}`, { recursive: true });

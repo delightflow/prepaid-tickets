@@ -42,12 +42,13 @@ test('부채 칸과 매출 칸을 더하면 늘 낸 돈이고, 할부여도 장�
   for (const pay of [1, 3, 12]) for (let used = 0; used <= 12; used++) { const p = plan({ trade: 'gym', amount: 1200000, months: 12, used, pay }); assert.equal(inBook(p) + p.got, 1200000); }
   const save = plan({ trade: 'funeral', amount: 4800000, months: 120, used: 12 });
   assert.deepEqual([inBook(save), save.got], [480000, 0]);
-  assert.match(liveHtml(plan({ trade: 'gym', amount: 1200000, months: 12, used: 3 })), /900,000원[\s\S]*300,000원/);
+  assert.match(liveHtml(plan({ trade: 'gym', amount: 1200000, months: 12, used: 3 })), /매출[\s\S]*300,000원[\s\S]*부채[\s\S]*900,000원/);
+  assert.match(liveHtml(plan({ trade: 'gym', amount: 1200000, months: 12 }), 0.5), /매출[\s\S]*>0원[\s\S]*600,000원/);
 });
 test('장부의 회사 줄에는 원문 링크가 붙고, 잇지 못한 곳은 그렇다고 적는다', () => {
   const h = boxHtml({ trade: 'gym', amount: 1200000, months: 12 }, { data });
-  assert.match(h, /가나짐<\/span><span class="acc">선수금<\/span><span class="num">300원[\s\S]*?rcpNo=1/);
-  assert.match(h, /다라짐<\/span><span class="acc">공시와 잇지 못함/);
+  assert.match(h, /가나짐<\/span><span class="num">300원<\/span><span class="seen">AI 답 3개 [\s\S]*?\/e\/a"[^>]*>GenRank\.com 12월 27일 주[\s\S]*?선수금 <a[^>]*rcpNo=1/);
+  assert.match(h, /다라짐<\/span><span class="num">공시와 잇지 못함/);
   assert.match(corpHtml(plan({ trade: 'gym', amount: 1, months: 1 }), { name: '다라짐' }), /잇지 못했습니다/);
 });
 test('AI 답의 숫자 옆에는 GenRank.com의 그 쪽과 측정 주가 붙는다', () => {

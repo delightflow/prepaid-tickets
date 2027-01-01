@@ -30,13 +30,17 @@ export function ticketsHtml(p) {
 const whenText = (p) => (p.mode === 'save' ? `${p.used}번 낸 지금` : !p.used ? '결제한 날' : p.trade === 'match' ? `${p.used}번 만난 뒤` : `${p.used}달 쓴 뒤`);
 /** 카드 할부여도 회사는 값을 한꺼번에 받으므로, 장부에는 쓰지 않은 몫 전부가 남는다. */
 export const inBook = (p) => (p.mode === 'save' ? p.paid : p.left);
-export const liveHtml = (p) => `<p class="stay"><span>${whenText(p)}, <span>부채 칸에 남은 내 돈</span></span><b>${won(inBook(p))}</b></p><p class="sales" data-sales><span>${p.mode === 'save' ? '매출로 넘어간 돈 <small>장례를 치른 뒤에 넘어갑니다</small>' : '매출 칸으로 넘어간 돈'}</span><b>${won(p.got)}</b></p>`;
+const HOW = { spend: '다닌 달만큼 표를 눌러 보세요.', match: '만난 만큼 표를 눌러 보세요.', save: '장례를 치러야 매출이 됩니다.' };
+/** part: 카드를 민 만큼(0~1). 미는 동안 부채 칸이 차오른다. */
+export const liveHtml = (p, part = 1) => `<div class="cells"><p class="sales" data-sales><span>매출</span><b>${won(p.got)}</b></p><p class="stay"><span>부채 <small>아직 안 준 몫</small></span><b>${won(inBook(p) * part)}</b></p></div><p class="how">${part < 1 ? '카드를 밀면 어느 칸이 찰까요?' : `${whenText(p)}. ${HOW[p.trade === 'match' ? 'match' : p.mode]}`}</p>`;
+/** 카드에 찍히는 돈: 상조는 한 번 낼 돈, 나머지는 한꺼번에 낼 돈 */
+export const cardText = (p) => won(p.mode === 'save' ? p.per : p.amount);
 
 const names = (c) => [...new Set(c.rows.map(([name]) => name.replace(/\(.*\)/, '')))].join('·');
 /** 회사가 공시한 부채 줄. 고를 수 있는 단추이기도 하다. */
-function lineHtml(b, on) {
+function lineHtml(b, on, week) {
   const c = b.c;
-  return `<div class="line"><label><input type="radio" name="brand" value="${esc(b.name)}"${on ? ' checked' : ''}><span class="who">${esc(b.label ?? b.name)}</span><span class="acc">${c ? names(c) : b.name ? '공시와 잇지 못함' : '공시 없음'}</span><span class="num">${c ? won(c.now) : ''}</span></label>${c ? out(reportUrl(c.report), `원문<span class="sr"> ${esc(b.name)} 감사보고서</span>`) : ''}</div>`;
+  return `<div class="line"><input type="radio" name="brand" value="${esc(b.name)}" aria-label="${esc(b.label ?? b.name)}"${on ? ' checked' : ''}><span class="who">${esc(b.label ?? b.name)}</span><span class="num">${c ? won(c.now) : b.name ? '공시와 잇지 못함' : '공시 없음'}</span>${b.name ? `<span class="seen">AI 답 ${b.n}개 ${from(brandUrl(b.slug), week)}</span><span class="acc">${c ? `${names(c)} ${out(reportUrl(c.report), `원문<span class="sr"> ${esc(b.name)} 감사보고서</span>`)}` : ''}</span>` : ''}</div>`;
 }
 
 const BACK_TEXT = {
@@ -82,7 +86,7 @@ export function todosHtml(p, pick) {
 
 /** 이 업종을 물은 AI 답이 장부의 이 줄을 말했는지, 고른 곳을 AI가 어떻게 말했는지 */
 export function sayHtml(trade, t, pick, week) {
-  const line = `<p>${TRADES[trade].name} 질문에 AI가 한 답 ${t.answers}개 가운데 선수금이나 선수수익을 말한 답은 <b>${t.book}개</b>입니다. ${from(categoryUrl(TRADES[trade].roots[0]), week)}</p>`;
+  const line = `<p>${TRADES[trade].name} 질문의 AI 답 ${t.answers}개 가운데 선수금, 선납처럼 먼저 낸 돈을 가리키는 낱말이 나온 답은 <b>${t.book}개</b>입니다. ${from(categoryUrl(TRADES[trade].roots[0]), week)}</p>`;
   if (!pick) return line;
   const q = pick.says;
   return `${line}<p>AI 답 <b>${pick.n}개</b>에 ${esc(pick.name)} 이름이 나왔습니다. 품질이나 판매 순위가 아닙니다. ${from(brandUrl(pick.slug), week)}</p>${q ? `<blockquote>“${esc(q.text)}”</blockquote><p class="from">${esc(q.model)} · ${out(questionUrl(q.question), '이 답이 나온 질문')}</p>` : ''}`;
@@ -96,12 +100,12 @@ export function boxHtml(input, { data, name = '', trades = true, fixed = null } 
   const lines = fixed ? [fixed] : [...now.list, { name: '', label: '동네 가게, 여기 없는 곳' }];
   return `<section class="box" data-name="${esc(pick?.name ?? '')}"${fixed ? ' data-fixed' : ''}${trades ? ' data-open' : ''}><div class="desk"><form id="plan" autocomplete="off">
 ${trades ? `<div class="seg four" role="radiogroup" aria-label="업종">${Object.entries(TRADES).map(([k, x]) => `<label><input type="radio" name="trade" value="${k}"${k === p.trade ? ' checked' : ''}><span>${x.name}</span></label>`).join('')}</div>` : `<input type="hidden" name="trade" value="${p.trade}">`}
-<div class="sheet"><p class="head"><b>재무상태표</b><span>부채 <small>받았지만 아직 주지 않은 몫</small></span></p>
-<div role="radiogroup" aria-label="돈을 낼 곳">${lines.map((b) => lineHtml(b, b.name === (pick?.name ?? ''))).join('')}</div>
-<div class="mine"><div class="money"><label><span>${save ? '내가 모두 낼 돈' : '내가 낼 돈'}</span><span class="field"><input name="amount" inputmode="numeric" value="${p.amount.toLocaleString('ko-KR')}">원</span></label><label><span>${t.count}</span><span class="field"><input name="months" inputmode="numeric" value="${p.months}">${t.unit}</span></label></div>
-<p class="how">${save ? '지금까지 낸 만큼 표를 눌러 보세요.' : p.trade === 'match' ? '표를 누르면 만난 만큼 매출로 넘어갑니다.' : '표를 누르면 한 달씩 매출로 넘어갑니다.'}</p>
-<div data-tickets>${ticketsHtml(p)}</div></div><div data-live aria-live="polite">${liveHtml(p)}</div></div></form>
-<p class="note">검은 줄은 감사보고서의 숫자이고, 주홍 줄은 넣은 금액으로 그린 내 몫입니다.</p></div>
+<div class="money"><label><span class="sr">${save ? '내가 모두 낼 돈' : '내가 낼 돈'}</span><span class="field"><input name="amount" inputmode="numeric" value="${p.amount.toLocaleString('ko-KR')}">원</span></label><label><span class="sr">${t.count}</span><span class="field"><input name="months" inputmode="numeric" value="${p.months}">${t.unit}</span></label></div>
+<div class="slot"><span class="cue">밀어서 긁기</span><span class="card" aria-hidden="true"><b data-card>${cardText(p)}</b></span><input type="range" data-swipe min="0" max="100" value="100" aria-label="카드 긁기"></div>
+<div class="sheet"><div data-live aria-live="polite">${liveHtml(p)}</div>
+<div data-tickets>${ticketsHtml(p)}</div>
+<p class="head"><b>재무상태표의 부채</b> <small>회사들이 공시한 같은 줄</small></p>
+<div role="radiogroup" aria-label="돈을 낼 곳">${lines.map((b) => lineHtml(b, b.name === (pick?.name ?? ''), data.week)).join('')}</div></div></form></div>
 <div class="tell"><div class="ai" data-say aria-live="polite">${sayHtml(p.trade, now, pick, data.week)}</div>
 <div class="corp" data-corp aria-live="polite">${corpHtml(p, pick)}</div>
 <div data-ask>${askHtml(p, pick)}</div>

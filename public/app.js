@@ -1,6 +1,6 @@
 // 장부에 내 돈 적기, 표 뜯기, 찾기, 계산 다시 하기, 사업자번호 확인, 복사, 담아 두기, 달력 넣기를 맡는 화면 코드
 import { bizNumber, clean, plan, short, todos, won } from './src/money.js';
-import { askHtml, boxHtml, corpHtml, esc, inBook, liveHtml, resultHtml, sayHtml, ticketsHtml, todosHtml, weekShort } from './src/view.js';
+import { askHtml, boxHtml, cardText, corpHtml, esc, inBook, liveHtml, resultHtml, sayHtml, ticketsHtml, todosHtml, weekShort } from './src/view.js';
 import { FRESH, NONE } from './src/states.js';
 import { TRADES } from './src/trades.js';
 
@@ -10,6 +10,7 @@ const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const data = JSON.parse($('#ai')?.textContent ?? 'null');
 let box = $('.box');
+let paid = false; // 카드를 긁었는지
 let now = box && { ...read(), used: box.querySelectorAll('.t[aria-pressed=true]').length };
 
 function read() {
@@ -21,14 +22,44 @@ const pick = () => data.fixed ?? data.trades[now.trade].list.find((b) => b.name 
 function draw() {
   const p = plan(now);
   $('[data-tickets]', box).innerHTML = ticketsHtml(p);
-  $('[data-live]', box).innerHTML = liveHtml(p);
+  $('[data-card]', box).textContent = cardText(p);
+  swipe(paid ? 100 : 0);
   $('[data-say]', box).innerHTML = sayHtml(now.trade, data.trades[now.trade], pick(), data.week);
   $('[data-corp]', box).innerHTML = corpHtml(p, pick());
   $('[data-ask]', box).innerHTML = askHtml(p, pick());
   $('[data-result]', box).innerHTML = resultHtml(p);
   $('[data-todos]', box).innerHTML = todosHtml(p, pick());
-  store.set('plan', { ...now, name: box.dataset.name });
+  store.set('plan', { ...now, name: box.dataset.name, paid });
   document.dispatchEvent(new CustomEvent('plan', { detail: p }));
+}
+/** 카드를 민 자리(0~100). 미는 만큼 부채 칸이 차오르고, 끝까지 밀면 표가 찍혀 나온다. */
+function swipe(x) {
+  const el = $('[data-swipe]', box);
+  el.value = x;
+  el.parentElement.style.setProperty('--x', x / 100);
+  $('[data-live]', box).innerHTML = liveHtml(plan(x < 100 ? { ...now, used: now.trade === 'funeral' ? now.used : 0 } : now), x / 100);
+  box.classList.toggle('paid', x >= 100);
+  box.classList.add('ready');
+}
+function settle(to) {
+  const el = $('[data-swipe]', box), from = Number(el.value), t0 = performance.now(), ms = still ? 0 : 3 * Math.abs(to - from) + 60;
+  const mine = box, step = (t) => {
+    if (mine !== box) return;
+    const k = ms ? Math.min(1, Math.max(0, (t - t0) / ms)) : 1;
+    swipe(Math.round(from + (to - from) * k));
+    if (k < 1) return requestAnimationFrame(step);
+    if (paid === (to === 100)) return;
+    paid = to === 100;
+    draw();
+    if (paid) { navigator.vibrate?.(35); print(); }
+  };
+  step(t0);
+}
+/** 카드를 긁은 자리에서 표가 한 장씩 찍혀 내려온다 */
+function print() {
+  if (still) return;
+  box.querySelectorAll('.t:not(.off)').forEach((el, i) => el.animate([{ transform: 'translateY(-150px) scaleY(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, delay: i * 45, easing: 'cubic-bezier(.2,.9,.3,1.15)', fill: 'backwards' }));
+  $('.stay', box).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
 }
 /** 업종이 바뀌면 칸의 이름과 단위가 모두 바뀌므로 통째로 다시 그린다. */
 function redraw(name = '') {
@@ -58,9 +89,14 @@ function sent() {
 }
 if (box) {
   const old = sent() ?? store.get('plan');
-  if (old && ('open' in box.dataset || old.trade === now.trade)) { now = clean(old); redraw(old.name); }
+  if (old && ('open' in box.dataset || old.trade === now.trade)) { now = clean(old); paid = old.paid ?? true; redraw(old.name); } else draw();
   document.addEventListener('submit', (e) => { if (e.target.id === 'plan') { e.preventDefault(); document.activeElement.blur(); } });
+  // 손을 떼면 반 넘게 민 카드는 끝까지 가고, 덜 민 카드는 돌아온다. 카드를 톡 누르기만 해도 긁힌다.
+  let far = 0;
+  document.addEventListener('change', (e) => { if ('swipe' in e.target.dataset) { settle(!paid && (far < 20 || far >= 50) ? 100 : paid && far > 50 ? 100 : 0); far = 0; } });
+  document.addEventListener('pointerup', (e) => { if (e.target.matches?.('[data-swipe]') && !paid && !far) settle(100); });
   document.addEventListener('input', (e) => {
+    if ('swipe' in e.target.dataset) { far = Number(e.target.value); box.classList.add('held'); swipe(far); return; }
     if (e.target.form?.id !== 'plan') return;
     const { name, value } = e.target;
     if (name === 'trade') {
@@ -144,8 +180,8 @@ $('.find input')?.addEventListener('input', (e) => {
 // 새 측정 주가 나왔는지 묻는다. 늦거나 막히면 저장해 둔 주를 보여 준다고 적는다.
 const fresh = $('.fresh');
 if (fresh) {
-  const mine = fresh.dataset.week, tail = fresh.querySelector('a').outerHTML;
-  const say = (t) => { fresh.innerHTML = `${esc(t)} ${tail}`; };
+  const mine = fresh.dataset.week, text = fresh.querySelector('span');
+  const say = (t) => { text.textContent = t; };
   const slow = setTimeout(() => say(FRESH.slow), 3000);
   fetch(`${base}api/week`, { signal: AbortSignal.timeout(12000) }).then((r) => r.json())
     .then((d) => say(!d.week ? FRESH.error(d.code ?? 'UNKNOWN') : d.week > mine ? FRESH.newer(weekShort(d.week)) : FRESH.latest(weekShort(mine))))
