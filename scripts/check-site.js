@@ -25,7 +25,8 @@ await Promise.all(files.map(async (f) => {
   if (!/<html lang="ko"/.test(h)) bad('lang 없음');
   if ((h.match(/<h1>/g) ?? []).length !== 1) bad('h1이 하나가 아님');
   const image = pick(/property="og:image" content="([^"]+)"/);
-  if (!image || !existsSync(fileOf(image))) bad('공유 그림 없음');
+  const png = image && await readFile(fileOf(image)).catch(() => null);
+  if (!png || png.subarray(-8, -4).toString() !== 'IEND') bad('공유 그림이 없거나 잘림');
   for (const [, link] of h.matchAll(/(?:href|src)="(\/[^"#]*)/g)) { const to = fileOf(link); if (!to || !existsSync(to)) bad(`끊긴 링크 ${link}`); }
   if (/name="robots" content="noindex"/.test(h)) return;
   const canonical = pick(/rel="canonical" href="([^"]+)"/);

@@ -1,6 +1,6 @@
 // 쪽마다 제목과 금액을 뜯는 표 모양에 적은 공유 그림(PNG)을 그리는 함수
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rename, writeFile } from 'node:fs/promises';
 import { renderAsync } from '@resvg/resvg-js';
 import { esc } from '../src/view.js';
 
@@ -24,6 +24,7 @@ ${og[1] && lines.length < 3 ? `<text x="70" y="${178 + lines.length * 84}" font-
   const old = await readFile(kept).catch(() => null);
   if (old) return old;
   const png = (await renderAsync(svg, { font: { fontFiles: [font], loadSystemFonts: false, defaultFontFamily: 'IBM Plex Sans KR' } })).asPng();
-  await writeFile(kept, png);
+  await writeFile(`${kept}.part`, png); // 쓰다가 끊겨도 잘린 그림이 남지 않게 다 쓴 뒤에 이름을 바꾼다
+  await rename(`${kept}.part`, kept);
   return png;
 }
