@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { plan } from '../src/money.js';
-import { bookHtml, boxHtml, esc, resultHtml, subject, ticketsHtml, todosHtml } from '../src/view.js';
+import { askHtml, bookHtml, boxHtml, corpHtml, esc, inBook, liveHtml, resultHtml, sayHtml, subject, ticketsHtml, todosHtml } from '../src/view.js';
 
 test('주홍 표는 아직 못 받은 몫이다', () => {
   const live = (html) => (html.match(/class="t"/g) ?? []).length;
@@ -35,3 +35,24 @@ test('회사 수치는 계정 합과 같고 기준일, 별도 여부, 원문 링
     for (const t of ['2025년 12월 31일', '별도', `rcpNo=${c.ahead.report}`, c.ahead.now.toLocaleString('ko-KR')]) assert.ok(h.includes(t), t);
   }
 });
+
+const spoany = { name: '가나짐', slug: 'a', n: 3, c: { corp: '주식회사 가나', now: 300, rows: [['선수금', 100], ['선수금(이연매출)', 200]], report: '1', date: '2025년 12월 31일' } };
+const data = { week: '2026-12-27', models: 6, trades: { gym: { answers: 10, book: 0, list: [spoany, { name: '다라짐', slug: 'b', n: 2 }] } } };
+test('부채 칸과 매출 칸을 더하면 늘 낸 돈이고, 할부여도 장부는 같다', () => {
+  for (const pay of [1, 3, 12]) for (let used = 0; used <= 12; used++) { const p = plan({ trade: 'gym', amount: 1200000, months: 12, used, pay }); assert.equal(inBook(p) + p.got, 1200000); }
+  const save = plan({ trade: 'funeral', amount: 4800000, months: 120, used: 12 });
+  assert.deepEqual([inBook(save), save.got], [480000, 0]);
+  assert.match(liveHtml(plan({ trade: 'gym', amount: 1200000, months: 12, used: 3 })), /900,000원[\s\S]*300,000원/);
+});
+test('장부의 회사 줄에는 원문 링크가 붙고, 잇지 못한 곳은 그렇다고 적는다', () => {
+  const h = boxHtml({ trade: 'gym', amount: 1200000, months: 12 }, { data });
+  assert.match(h, /가나짐<\/span><span class="acc">선수금<\/span><span class="num">300원[\s\S]*?rcpNo=1/);
+  assert.match(h, /다라짐<\/span><span class="acc">공시와 잇지 못함/);
+  assert.match(corpHtml(plan({ trade: 'gym', amount: 1, months: 1 }), { name: '다라짐' }), /잇지 못했습니다/);
+});
+test('AI 답의 숫자 옆에는 GenRank.com의 그 쪽과 측정 주가 붙는다', () => {
+  const h = sayHtml('gym', data.trades.gym, spoany, data.week);
+  assert.match(h, /10개 가운데[\s\S]*?<b>0개<\/b>[\s\S]*?genrank\.com\/ko-kr\/c\/services-fitness-gyms"[^>]*>GenRank\.com 12월 27일 주/);
+  assert.match(h, /genrank\.com\/ko-kr\/e\/a"[^>]*>GenRank\.com 12월 27일 주/);
+});
+test('금액을 비우면 물어볼 말 대신 넣으라고 적는다', () => assert.match(askHtml(plan({ trade: 'gym', amount: 0, months: 12 })), /먼저 낼 돈을 넣어 주세요/));

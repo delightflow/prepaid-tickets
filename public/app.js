@@ -1,6 +1,7 @@
-// 표 뜯기, 계산 다시 하기, 사업자번호 확인, 복사, 담아 두기, 달력 넣기를 맡는 화면 코드
+// 장부에 내 돈 적기, 표 뜯기, 찾기, 계산 다시 하기, 사업자번호 확인, 복사, 담아 두기, 달력 넣기를 맡는 화면 코드
 import { bizNumber, clean, plan, short, todos, won } from './src/money.js';
-import { boxHtml, esc, liveHtml, resultHtml, sayHtml, ticketsHtml, todosHtml } from './src/view.js';
+import { askHtml, boxHtml, corpHtml, esc, inBook, liveHtml, resultHtml, sayHtml, ticketsHtml, todosHtml, weekShort } from './src/view.js';
+import { FRESH, NONE } from './src/states.js';
 import { TRADES } from './src/trades.js';
 
 const base = document.documentElement.dataset.base;
@@ -12,7 +13,7 @@ let box = $('.box');
 let now = box && { ...read(), used: box.querySelectorAll('.t[aria-pressed=true]').length };
 
 function read() {
-  const f = new FormData($('form[data-plan]', box));
+  const f = new FormData($('#plan', box));
   const num = (k) => Number(String(f.get(k)).replace(/[^\d]/g, ''));
   return { trade: f.get('trade'), amount: num('amount'), months: num('months'), pay: Number(f.get('pay')) || 1 };
 }
@@ -21,8 +22,10 @@ function draw() {
   const p = plan(now);
   $('[data-tickets]', box).innerHTML = ticketsHtml(p);
   $('[data-live]', box).innerHTML = liveHtml(p);
-  $('[data-say]', box).innerHTML = sayHtml(data.trades[now.trade], pick(), data.week);
-  $('[data-result]', box).innerHTML = resultHtml(p, pick());
+  $('[data-say]', box).innerHTML = sayHtml(now.trade, data.trades[now.trade], pick(), data.week);
+  $('[data-corp]', box).innerHTML = corpHtml(p, pick());
+  $('[data-ask]', box).innerHTML = askHtml(p, pick());
+  $('[data-result]', box).innerHTML = resultHtml(p);
   $('[data-todos]', box).innerHTML = todosHtml(p, pick());
   store.set('plan', { ...now, name: box.dataset.name });
   document.dispatchEvent(new CustomEvent('plan', { detail: p }));
@@ -35,24 +38,30 @@ function redraw(name = '') {
   old.remove();
   draw();
 }
-/** 뜯긴 표가 떨어지는 모습 */
-function fall(from, to) {
+/** 뜯긴 표가 매출 줄로 넘어가는 모습 */
+function move(from, to) {
   if (still || now.trade === 'funeral' || now.months > 24) return;
+  const goal = $('[data-sales]', box).getBoundingClientRect();
   [...box.querySelectorAll('.t')].slice(from, to).forEach((el, i) => {
     const r = el.getBoundingClientRect(), c = el.cloneNode(true);
     c.classList.remove('off');
     c.inert = true;
     Object.assign(c.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: 0, zIndex: 9, pointerEvents: 'none' });
     document.body.append(c);
-    c.animate([{ transform: 'none' }, { transform: 'translate(6px,-10px) rotate(5deg)', offset: 0.25 }, { transform: `translate(${30 + i * 8}px,${innerHeight * 0.6}px) rotate(${28 + i * 6}deg)`, opacity: 0 }], { duration: 700, delay: i * 50, easing: 'cubic-bezier(.5,0,.8,.5)', fill: 'both' }).onfinish = () => c.remove();
+    c.animate([{ transform: 'none' }, { transform: `translate(${goal.right - r.right - 20}px,${goal.top - r.top - r.height / 4}px) scale(.45)`, opacity: 0.2 }], { duration: 420, delay: i * 40, easing: 'cubic-bezier(.3,0,.3,1)', fill: 'both' }).onfinish = () => c.remove();
   });
 }
+/** 보내 준 장부 주소에 적힌 값. 샵 뒤는 서버로 가지 않는다. */
+function sent() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  return TRADES[q.get('t')] ? { trade: q.get('t'), amount: Number(q.get('a')), months: Number(q.get('m')), used: Number(q.get('u')), name: q.get('n') ?? '' } : null;
+}
 if (box) {
-  const old = store.get('plan');
+  const old = sent() ?? store.get('plan');
   if (old && ('open' in box.dataset || old.trade === now.trade)) { now = clean(old); redraw(old.name); }
-  document.addEventListener('submit', (e) => { if (e.target.matches('[data-plan]')) { e.preventDefault(); document.activeElement.blur(); } });
+  document.addEventListener('submit', (e) => { if (e.target.id === 'plan') { e.preventDefault(); document.activeElement.blur(); } });
   document.addEventListener('input', (e) => {
-    if (!e.target.closest('[data-plan]')) return;
+    if (e.target.form?.id !== 'plan') return;
     const { name, value } = e.target;
     if (name === 'trade') {
       const [amount, months, used] = TRADES[value].sample;
@@ -86,13 +95,20 @@ function calendar(p, name) {
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.used != null && box) { const from = now.used; now = { ...now, used: Number(b.dataset.used) }; draw(); fall(from, now.used); box.querySelectorAll('.t')[Math.max(0, now.used - 1)]?.focus({ preventScroll: true }); return; }
-  const said = b.closest('li')?.querySelector('.said');
+  if (b.dataset.used != null && box) { const from = now.used; now = { ...now, used: Number(b.dataset.used) }; draw(); move(from, now.used); box.querySelectorAll('.t')[Math.max(0, now.used - 1)]?.focus({ preventScroll: true }); return; }
+  const said = b.closest('[data-ask]')?.querySelector('.said');
   const name = box?.dataset.name ?? '';
   if ('copy' in b.dataset) {
     const text = todos(plan(now), pick()).at(-1).ask;
     try { await navigator.clipboard.writeText(text); said.textContent = '복사했습니다. 상담 창에 붙여 넣으세요.'; } catch { said.textContent = '복사가 막혀 있습니다. 위 글을 길게 눌러 복사하세요.'; }
   }
+  if ('share' in b.dataset) {
+    const url = `${location.href.split('#')[0]}#${new URLSearchParams({ t: now.trade, a: now.amount, m: now.months, u: now.used, ...(name && { n: name }) })}`;
+    const text = `내가 낼 ${short(plan(now).amount)}, 회사 장부에는 ‘부채’로 적힙니다.`;
+    if (navigator.share) await navigator.share({ title: document.title, text, url }).catch(() => {});
+    else try { await navigator.clipboard.writeText(`${text} ${url}`); said.textContent = '주소를 복사했습니다. 함께 등록할 사람에게 보내세요.'; } catch { said.textContent = '복사가 막혀 있습니다. 주소창의 주소를 보내세요.'; }
+  }
+  if ('more' in b.dataset) { b.closest('.find').classList.add('all'); b.remove(); }
   if ('ics' in b.dataset) { calendar(plan(now), name); said.textContent = '달력 파일을 받았습니다. 열면 일정이 들어갑니다.'; }
   if ('keep' in b.dataset) {
     const list = (store.get('kept') ?? []).filter((x) => !(x.name === name && x.trade === now.trade));
@@ -108,15 +124,37 @@ function mine() {
   const el = $('#mine');
   if (!el) return;
   const l = store.get('kept') ?? [];
-  el.innerHTML = l.length ? l.map((x, i) => { const p = today(x); return `<article><h2>${esc(x.name || TRADES[x.trade].name)}</h2>${ticketsHtml(p).replace(/<button type="button"/g, '<span').replace(/<\/button>/g, '</span>').replace(/ aria-pressed="\w+"| data-used="\d+"/g, '')}<p>${p.mode === 'save' ? `${p.used}번 냈고` : `${p.months - p.used}장 남았고`}, 냈지만 아직 못 받은 돈은 <b>${won(p.ahead)}</b>입니다.</p><p class="tools"><a class="btn" href="${esc(x.path)}">다시 열기</a><button type="button" class="btn" data-drop="${i}">지우기</button></p></article>`; }).join('') : `<p>아직 담아 둔 것이 없습니다.</p><p><a class="btn main" href="${base}">돈 넣어 보기</a></p>`;
+  el.innerHTML = l.length ? l.map((x, i) => { const p = today(x); return `<article><h2>${esc(x.name || TRADES[x.trade].name)}</h2>${ticketsHtml(p).replace(/<button type="button"/g, '<span').replace(/<\/button>/g, '</span>').replace(/ aria-pressed="\w+"| data-used="\d+"/g, '')}<p>${p.mode === 'save' ? `${p.used}번 냈고` : `${p.months - p.used}장 남았고`}, 부채 칸에 남은 내 돈은 <b>${won(inBook(p))}</b>입니다.${p.got > plan(x).got ? ` 담은 뒤로 ${won(p.got - plan(x).got)}이 매출로 넘어갔습니다.` : ''}</p><p class="tools"><a class="btn" href="${esc(x.path)}">다시 열기</a><button type="button" class="btn" data-drop="${i}">지우기</button></p></article>`; }).join('') : `<p>아직 담아 둔 것이 없습니다.</p><p><a class="btn main" href="${base}">돈 넣어 보기</a></p>`;
 }
 mine();
 const kept = store.get('kept');
-if (kept?.length && $('#again')) { const s = kept.reduce((a, x) => a + today(x).ahead, 0); $('#again').innerHTML = `<a href="${base}mine/">담아 둔 표 ${kept.length}묶음, 아직 못 받은 돈 ${short(s)}</a>`; $('#again').hidden = false; }
+if (kept?.length && $('#again')) { const s = kept.reduce((a, x) => a + inBook(today(x)), 0); $('#again').innerHTML = `<a href="${base}mine/">담아 둔 표 ${kept.length}묶음, 오늘 부채 칸에 남은 내 돈 ${short(s)}</a>`; $('#again').hidden = false; }
+
+// 찾기: 처음 HTML에 있는 줄만 거른다.
+$('.find input')?.addEventListener('input', (e) => {
+  const el = e.target.closest('.find'), q = e.target.value.trim(), key = (t) => t.toLowerCase().replace(/\s/g, '');
+  let hit = 0;
+  el.classList.toggle('on', Boolean(q));
+  for (const li of el.querySelectorAll('li')) { const ok = key(li.querySelector('b').textContent).includes(key(q)); li.classList.toggle('hit', ok); hit += ok; }
+  const none = $('.none', el);
+  none.hidden = !q || hit > 0;
+  none.innerHTML = none.hidden ? '' : `${esc(NONE(q))} <a href="${base}number/">번호 확인하기</a>`;
+});
+
+// 새 측정 주가 나왔는지 묻는다. 늦거나 막히면 저장해 둔 주를 보여 준다고 적는다.
+const fresh = $('.fresh');
+if (fresh) {
+  const mine = fresh.dataset.week, tail = fresh.querySelector('a').outerHTML;
+  const say = (t) => { fresh.innerHTML = `${esc(t)} ${tail}`; };
+  const slow = setTimeout(() => say(FRESH.slow), 3000);
+  fetch(`${base}api/week`, { signal: AbortSignal.timeout(12000) }).then((r) => r.json())
+    .then((d) => say(!d.week ? FRESH.error(d.code ?? 'UNKNOWN') : d.week > mine ? FRESH.newer(weekShort(d.week)) : FRESH.latest(weekShort(mine))))
+    .catch((e) => say(FRESH.error(e.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK'))).finally(() => clearTimeout(slow));
+}
 
 // 사업자등록번호 확인. 번호는 국세청에 묻는 데만 쓰고 남기지 않는다.
 const STATE = {
-  '01': (d) => ['계속사업자로 등록돼 있습니다.', `국세청 기준입니다(${d.tax}). 등록이 살아 있다는 뜻이고, 돈을 돌려준다는 보증은 아닙니다. 상호가 계약서와 같은지 보고 위의 할 일로 넘어가세요.`],
+  '01': (d) => ['계속사업자로 등록돼 있습니다.', `국세청 기준입니다(${d.tax}). 등록이 살아 있다는 뜻이고, 돈을 돌려준다는 보증은 아닙니다. 상호가 계약서와 같은지 보고 내세요.`],
   '02': () => ['휴업자로 등록돼 있습니다.', '국세청 기준입니다. 언제 다시 여는지, 휴업 중에 누가 계약하는지 물어보고 나서 내세요.'],
   '03': (d) => ['폐업자로 등록돼 있습니다.', `국세청 기준입니다${d.end ? `(폐업일 ${d.end.replace(/(\d{4})(\d\d)(\d\d)/, '$1.$2.$3')})` : ''}. 번호를 잘못 적었을 수도 있습니다. 지금 쓰는 사업자등록번호를 다시 받아 확인한 뒤에 내세요.`],
   none: () => ['국세청에 등록되지 않은 번호입니다.', '잘못 옮겨 적었을 수 있습니다. 계약서의 번호를 다시 보세요.'],

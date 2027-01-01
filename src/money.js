@@ -115,7 +115,7 @@ export function askText(p, name) {
   const what = p.mode === 'save' ? `한 번에 ${won(p.per)}씩 ${p.months}번` : p.trade === 'match' ? `만남 ${p.months}번에 ${won(p.amount)}` : `${p.months}개월에 ${won(p.amount)}`;
   const lines = [`안녕하세요. ${name ? `${name} ` : ''}결제 전에 여쭙니다. ${what} 내는 조건으로 안내받았습니다.`];
   if (p.mode === 'save') lines.push('1. 제 선수금은 어느 기관에 얼마가 보전되나요?', '2. 중간에 해약하면 회차별로 얼마를 돌려받나요?');
-  else lines.push('1. 중간에 그만두면 얼마를 빼고 며칠 안에 돌려주시나요?', p.trade === 'match' ? '2. 프로필만 받은 것도 만남 횟수에서 빠지나요?' : '2. 보증보험에 가입했나요? 그렇다면 보장 금액과 기간을 알려 주세요.');
+  else lines.push('1. 중간에 그만두면 얼마를 빼고 며칠 안에 돌려주시나요?', p.trade === 'match' ? '2. 프로필만 받은 것도 만남 횟수에서 빠지나요?' : `2. 제가 먼저 내는 ${won(p.amount)}은 다 쓸 때까지 선수금이나 선수수익으로 남는 돈으로 압니다. 문을 닫을 때 이 돈을 돌려받을 보증보험이 있나요?`);
   lines.push(p.mode === 'save' ? '3. 계약서에 적힐 상호와 사업자등록번호를 알려 주세요.' : '3. 카드 할부가 되나요? 현금가와 다르면 차이도 알려 주세요.');
   if (p.mode !== 'save') lines.push('4. 계약서에 적힐 상호와 사업자등록번호를 알려 주세요.');
   return lines.join('\n');
