@@ -13,7 +13,7 @@ h1{font-size:80px;line-height:1.3;word-break:keep-all}
 #cap{position:absolute;left:80px;top:0;height:1080px;width:800px;display:flex;flex-direction:column;justify-content:center}#cap p{font-size:46px;line-height:1.5;margin:30px 0 0;word-break:keep-all;color:#45596a}
 #win{position:absolute;right:60px;top:0;width:900px;height:1080px;border:0 solid #112b3c;border-width:0 4px;background:#fff;overflow:hidden}
 #win iframe{border:0;width:400px;height:480px;transform:scale(2.25);transform-origin:0 0}
-#wall iframe{position:absolute;left:0;top:0;border:0;width:960px;height:540px;transform:scale(2);transform-origin:0 0}
+#wall iframe{position:absolute;left:0;top:0;border:0;width:1024px;height:576px;transform:scale(1.875);transform-origin:0 0}
 #tap{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;border:6px solid #112b3c;background:#ffffffb0;opacity:0;z-index:9}
 #end{display:flex;flex-direction:column;justify-content:center;padding:0 150px;background:#0f5a4c;color:#fff}#end h1{font-size:130px}#end p{font-size:44px;line-height:1.6;margin:36px 0 0}#end .src{color:#d3e6e0;font-size:38px}
 </style></head><body>
@@ -57,13 +57,13 @@ const A=[
  [8.5,async()=>{await go('/');scene('main');const h=$('.ai h2',D());D().defaultView.scrollTo(0,top(h)-14);cap('AI가 추천한 곳을 고릅니다','이번 주 AI의 답과 출처가 바로 붙어 있습니다.')}],
  [10.3,(t)=>{brand=D().querySelectorAll('[name=brand]')[Math.max(0,chosen)];tap(brand.parentElement,t)}],
  [10.6,()=>brand.click()],
- [13.2,(t)=>{scrollTo(top($('.money',D()))-8,t);cap('내 돈을 넣고 쓴 만큼 뜯습니다','못 받은 돈이 아래에서 바로 바뀝니다.')}],
+ [13.2,(t)=>{scrollTo(top($('.money',D()))+22,t);cap('내 돈을 넣고 쓴 만큼 뜯습니다','못 받은 돈이 아래에서 바로 바뀝니다.')}],
  [15,(t)=>tap(D().querySelectorAll('.t')[6],t)],
  [15.3,()=>D().querySelectorAll('.t')[6].click()],
  [18,(t)=>{tap(D().querySelector('[name=pay][value="12"]').parentElement,t)}],
  [18.3,()=>{D().querySelector('[name=pay][value="12"]').click();cap('나눠 내면 먼저 낸 돈이 줄어듭니다','12달 할부로 바꿨습니다.')}],
  [21.5,(t)=>{scrollTo(top($('.tell',D()))-20,t,1);cap('그만두면 얼마가 오가는지','이미 낸 돈에서 쓴 몫과 위약금을 뺍니다.')}],
- [25.5,(t)=>{scrollTo(top($('[data-copy]',D()))-390,t,1.1);cap('내기 전에 물어볼 말을 복사합니다','고른 곳과 금액에 맞춰 바뀝니다.')}],
+ [25.5,(t)=>{scrollTo(top($('[data-copy]',D()))-335,t,1.1);cap('내기 전에 물어볼 말을 복사합니다','고른 곳과 금액에 맞춰 바뀝니다.')}],
  [27.6,(t)=>tap($('[data-copy]',D()),t)],
  [27.9,()=>{$('[data-copy]',D()).closest('li').querySelector('.said').textContent='복사했습니다. 상담 창에 붙여 넣으세요.'}],
  [30.5,async()=>{const d=w.contentDocument;hide(d);const s=$('.wall',d);w.contentWindow.scrollTo(0,s.getBoundingClientRect().top+w.contentWindow.scrollY-24);cv=$('canvas',d);await until(()=>cv.drawAt);await wait(500);d.dispatchEvent(new w.contentWindow.CustomEvent('plan',{detail:plan({...P,used:4})}));cv.drawAt(0);scene('wall')}],
