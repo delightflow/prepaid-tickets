@@ -20,11 +20,16 @@ GenRank.com 개발·영상 공모전 2027 개발 트랙 출품작입니다.
 | `GET /api/v2/categories/{key}/questions` | 네 업종의 질문 목록 |
 | `GET /api/v2/questions/results` | 질문마다 AI 답의 글, 추천한 이름, 모델 |
 
-받은 응답은 `.cache`에만 두고 저장소에는 올리지 않습니다. 저장소의 `data/weeks`에는 이 서비스가 센 수, 추천된 이름, 화면에 쓰는 문장만 있습니다.
+받은 응답은 `.cache`에, 거기서 세고 고른 결과는 `data/weeks`에 둡니다. 둘 다 저장소에는 올리지 않습니다. 저장소에는 구조를 보여 주는 [`data/example.json`](data/example.json)만 있고, 그 안의 이름과 답은 지어낸 것입니다.
+
+### 내 키로 자료 만들기
+1. [GenRank.com](https://www.genrank.com/ko-kr)에서 API 키를 받아 저장소 밖의 파일에 `GENRANK_API_KEY=...`로 적습니다.
+2. `node --env-file=파일 scripts/collect.js`를 실행합니다. 질문 하나가 1건이고, 네 업종을 모두 받으면 90건쯤 씁니다. 같은 주는 다시 묻지 않습니다.
+3. `npm run build`를 하면 `data/weeks`의 가장 새 주로 만듭니다.
 
 ### 세는 방법
 - 답의 본문을 문장으로 나누고 출처 목록, 표, 주소를 뺍니다.
-- `환불|위약금|중도 해지|해약`이 한 번이라도 나온 답을 "환불이나 위약금을 말한 답"으로 셉니다. 문장이 여러 개여도 답 하나는 하나입니다. 규칙은 [`src/answers.js`](src/answers.js)에 있습니다.
+- `환불|위약금|중도 해지|해약`이 한 번이라도 나온 답을 "환불이나 위약금을 말한 답"으로 셉니다. 문장이 여러 개여도 답 하나는 하나입니다. 미사용 장례용품이나 체험 수업의 환불, 환불 보장 광고는 뺍니다. 규칙은 [`src/answers.js`](src/answers.js)에 있습니다.
 - 브랜드가 나온 답의 수는 `role`이 `answer`인 이름만 셉니다. 품질이나 판매 순위가 아닙니다.
 
 ## 그 밖의 자료
@@ -37,7 +42,7 @@ Node.js 22 이상이 필요합니다.
 
 ```bash
 npm install
-npm run build     # data의 자료로 dist를 만든다. 키가 없어도 된다
+npm run build     # dist를 만든다. data/weeks가 없으면 예시 자료를 쓰고 쪽마다 예시라고 적는다
 npm start         # http://localhost:4175
 npm test
 npm run check     # 제목, canonical, 공유 그림, 구조화 정보, 링크 검사
