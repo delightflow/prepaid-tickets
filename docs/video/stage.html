@@ -13,7 +13,7 @@ h1{font-size:80px;line-height:1.3;word-break:keep-all}
 #cap{position:absolute;left:80px;top:0;height:1080px;width:800px;display:flex;flex-direction:column;justify-content:center}#cap p{font-size:46px;line-height:1.5;margin:30px 0 0;word-break:keep-all;color:#45596a}
 #win{position:absolute;right:60px;top:0;width:900px;height:1080px;border:0 solid #112b3c;border-width:0 4px;background:#fff;overflow:hidden}
 #win iframe{border:0;width:400px;height:480px;transform:scale(2.25);transform-origin:0 0}
-#wall iframe{position:absolute;left:0;top:0;border:0;width:1024px;height:576px;transform:scale(1.875);transform-origin:0 0}
+#wall iframe{position:absolute;left:0;top:0;border:0;width:1130px;height:636px;transform:scale(1.7);transform-origin:0 0}
 #tap{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;border:6px solid #112b3c;background:#ffffffb0;opacity:0;z-index:9}
 #end{display:flex;flex-direction:column;justify-content:center;padding:0 150px;background:#0f5a4c;color:#fff}#end h1{font-size:130px}#end p{font-size:44px;line-height:1.6;margin:36px 0 0}#end .src{color:#d3e6e0;font-size:38px}
 </style></head><body>
@@ -66,7 +66,7 @@ const A=[
  [25.5,(t)=>{scrollTo(top($('[data-copy]',D()))-335,t,1.1);cap('내기 전에 물어볼 말을 복사합니다','고른 곳과 금액에 맞춰 바뀝니다.')}],
  [27.6,(t)=>tap($('[data-copy]',D()),t)],
  [27.9,()=>{$('[data-copy]',D()).closest('li').querySelector('.said').textContent='복사했습니다. 상담 창에 붙여 넣으세요.'}],
- [30.5,async()=>{const d=w.contentDocument;hide(d);const s=$('.wall',d);w.contentWindow.scrollTo(0,s.getBoundingClientRect().top+w.contentWindow.scrollY-24);cv=$('canvas',d);await until(()=>cv.drawAt);await wait(500);d.dispatchEvent(new w.contentWindow.CustomEvent('plan',{detail:plan({...P,used:4})}));cv.drawAt(0);scene('wall')}],
+ [30.5,async()=>{const d=w.contentDocument;hide(d);const s=$('.wall',d);w.contentWindow.scrollTo(0,s.getBoundingClientRect().top+w.contentWindow.scrollY-8);cv=$('canvas',d);await until(()=>cv.drawAt);await wait(500);d.dispatchEvent(new w.contentWindow.CustomEvent('plan',{detail:plan({...P,used:4})}));cv.drawAt(0);scene('wall')}],
  [39,async()=>{await go('/number/');scene('main');cap('동네 가게는 계약서의 번호로','국세청에 물어보고, 넣은 번호는 저장하지 않습니다.')}],
  [41.4,(t)=>tap($('[data-biz] button',D()),t)],
  [41.7,async()=>{$('[data-biz] button',D()).click();await until(()=>/등록/.test($('#biz .big',D())?.textContent??''));scrollTo(top($('[data-biz]',D()))-30,41.7,.8)}],
