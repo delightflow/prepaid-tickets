@@ -8,6 +8,7 @@
   },
   "scripts": {
     "collect": "node scripts/collect.js",
+    "weekly": "npm run collect && npm test && npm run build && npm run check",
     "reports": "node scripts/reports.js",
     "build": "node scripts/build.js",
     "check": "node scripts/check-site.js",

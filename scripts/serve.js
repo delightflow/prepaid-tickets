@@ -3,12 +3,14 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import status from '../api/status.js';
+import week from '../api/week.js';
 
 const root = path.resolve(process.env.DIST ?? 'dist');
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8' };
 const port = Number(process.env.PORT ?? 4175);
 createServer(async (req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (p === '/api/week') return week(req, res);
   if (p === '/api/status') {
     let t = '';
     for await (const c of req) { t += c; if (t.length > 1000) break; }
