@@ -1,0 +1,295 @@
+{
+ "example": true,
+ "week": "2026-01-04",
+ "models": 1,
+ "counts": {
+  "all": {
+   "answers": 24,
+   "any": 8,
+   "check": 8,
+   "rate": 0,
+   "back": 8,
+   "ahead": 0,
+   "guard": 0
+  },
+  "gym": {
+   "answers": 6,
+   "any": 2,
+   "check": 2,
+   "rate": 0,
+   "back": 2,
+   "ahead": 0,
+   "guard": 0
+  },
+  "class": {
+   "answers": 6,
+   "any": 2,
+   "check": 2,
+   "rate": 0,
+   "back": 2,
+   "ahead": 0,
+   "guard": 0
+  },
+  "funeral": {
+   "answers": 6,
+   "any": 2,
+   "check": 2,
+   "rate": 0,
+   "back": 2,
+   "ahead": 0,
+   "guard": 0
+  },
+  "match": {
+   "answers": 6,
+   "any": 2,
+   "check": 2,
+   "rate": 0,
+   "back": 2,
+   "ahead": 0,
+   "guard": 0
+  }
+ },
+ "questions": [
+  {
+   "slug": "example-gym",
+   "text": "어느 헬스장이 좋나요? (예시)",
+   "trade": "gym",
+   "answers": 6,
+   "brands": [
+    {
+     "slug": "example-gym-1",
+     "name": "가나짐",
+     "n": 6,
+     "says": {
+      "text": "가나짐은 예시로 지어낸 이름이며 지점이 3곳 있습니다.",
+      "model": "예시 모델",
+      "question": "example-gym"
+     }
+    },
+    {
+     "slug": "example-gym-2",
+     "name": "다라피트니스",
+     "n": 5
+    }
+   ]
+  },
+  {
+   "slug": "example-class",
+   "text": "어느 학원이 좋나요? (예시)",
+   "trade": "class",
+   "answers": 6,
+   "brands": [
+    {
+     "slug": "example-class-1",
+     "name": "가나어학원",
+     "n": 6,
+     "says": {
+      "text": "가나어학원은 예시로 지어낸 이름이며 지점이 3곳 있습니다.",
+      "model": "예시 모델",
+      "question": "example-class"
+     }
+    },
+    {
+     "slug": "example-class-2",
+     "name": "다라강의",
+     "n": 5
+    }
+   ]
+  },
+  {
+   "slug": "example-funeral",
+   "text": "어느 상조가 좋나요? (예시)",
+   "trade": "funeral",
+   "answers": 6,
+   "brands": [
+    {
+     "slug": "example-funeral-1",
+     "name": "가나상조",
+     "n": 6,
+     "says": {
+      "text": "가나상조은 예시로 지어낸 이름이며 지점이 3곳 있습니다.",
+      "model": "예시 모델",
+      "question": "example-funeral"
+     }
+    },
+    {
+     "slug": "example-funeral-2",
+     "name": "다라라이프",
+     "n": 5
+    }
+   ]
+  },
+  {
+   "slug": "example-match",
+   "text": "어느 결혼정보회사가 좋나요? (예시)",
+   "trade": "match",
+   "answers": 6,
+   "brands": [
+    {
+     "slug": "example-match-1",
+     "name": "가나결혼정보",
+     "n": 6,
+     "says": {
+      "text": "가나결혼정보은 예시로 지어낸 이름이며 지점이 3곳 있습니다.",
+      "model": "예시 모델",
+      "question": "example-match"
+     }
+    },
+    {
+     "slug": "example-match-2",
+     "name": "다라결혼정보",
+     "n": 5
+    }
+   ]
+  }
+ ],
+ "said": [
+  {
+   "question": "example-gym",
+   "trade": "gym",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요. (예시 문장)"
+  },
+  {
+   "question": "example-gym",
+   "trade": "gym",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요."
+  },
+  {
+   "question": "example-gym",
+   "trade": "gym",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요. (예시 문장)"
+  },
+  {
+   "question": "example-gym",
+   "trade": "gym",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요."
+  },
+  {
+   "question": "example-class",
+   "trade": "class",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요. (예시 문장)"
+  },
+  {
+   "question": "example-class",
+   "trade": "class",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요."
+  },
+  {
+   "question": "example-class",
+   "trade": "class",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요. (예시 문장)"
+  },
+  {
+   "question": "example-class",
+   "trade": "class",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요."
+  },
+  {
+   "question": "example-funeral",
+   "trade": "funeral",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요. (예시 문장)"
+  },
+  {
+   "question": "example-funeral",
+   "trade": "funeral",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요."
+  },
+  {
+   "question": "example-funeral",
+   "trade": "funeral",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요. (예시 문장)"
+  },
+  {
+   "question": "example-funeral",
+   "trade": "funeral",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요."
+  },
+  {
+   "question": "example-match",
+   "trade": "match",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요. (예시 문장)"
+  },
+  {
+   "question": "example-match",
+   "trade": "match",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요."
+  },
+  {
+   "question": "example-match",
+   "trade": "match",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요. (예시 문장)"
+  },
+  {
+   "question": "example-match",
+   "trade": "match",
+   "model": "예시 모델",
+   "topics": [
+    "back"
+   ],
+   "text": "계약하기 전에 환불 규정을 꼭 확인하세요."
+  }
+ ],
+ "questionsTotal": 4,
+ "complete": true,
+ "collectedAt": "2026-01-04T00:00:00.000Z"
+}

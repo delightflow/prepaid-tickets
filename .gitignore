@@ -5,3 +5,5 @@ dist/
 .env.*
 *.env
 docs/private/
+data/weeks/
+data/status.json

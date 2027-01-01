@@ -2,8 +2,8 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import subsetFont from 'subset-font';
-import { TOPICS } from '../src/answers.js';
-import { TRADES } from '../src/trades.js';
+import { lead, TOPICS } from '../src/answers.js';
+import { SKIP, TRADES } from '../src/trades.js';
 import { big, SOURCES, won } from '../src/money.js';
 import { bookHtml, boxHtml, brandUrl, categoryUrl, dayText, esc, GENRANK, out, questionUrl, reportUrl, subject, weekText } from '../src/view.js';
 import { ogPng } from './og.js';
@@ -17,9 +17,9 @@ const NAME = '먼저 낸 돈';
 const MIN_ANSWERS = 5; // 회사 수치가 없는 곳은 AI 답 다섯 개 이상에 나와야 쪽을 만든다
 const json = (f) => readFile(f, 'utf8').then(JSON.parse);
 
-const weeks = (await readdir('data/weeks')).filter((f) => f.endsWith('.json')).sort();
-if (!weeks.length) throw new Error('data/weeks가 비어 있습니다. 먼저 npm run collect를 실행하세요.');
-const raw = await json(`data/weeks/${weeks.at(-1)}`);
+// 받은 자료는 저장소에 올리지 않는다. 없으면 지어낸 예시로 만들고 쪽마다 예시라고 적는다.
+const weeks = (await readdir('data/weeks').catch(() => [])).filter((f) => f.endsWith('.json')).sort();
+const raw = await json(weeks.length ? `data/weeks/${weeks.at(-1)}` : 'data/example.json');
 const status = await json('data/status.json').catch(() => null);
 const companies = await json('data/companies.json');
 const week = raw.week;
@@ -32,11 +32,15 @@ const biz = (d) => `${d.slice(0, 3)}-${d.slice(3, 5)}-${d.slice(5)}`;
 const same = (s) => s.toLowerCase().replace(/[\s·()]/g, '');
 
 // 질문마다 나온 이름을 브랜드로 모은다.
+const rawNames = new Set(raw.questions.flatMap((q) => q.brands.map((b) => b.name)));
 const brands = new Map();
 for (const q of raw.questions) for (const b of q.brands) {
-  const x = brands.get(b.slug) ?? { slug: b.slug, name: b.name, n: 0, trades: {}, questions: [] };
+  const full = b.name;
+  const plainName = full.replace(/ \([^)]*\)$/, '');
+  if (!rawNames.has(plainName)) b.name = plainName; // 이름 뒤의 설명은 뗀다. 같은 이름이 따로 있으면 그대로 둔다
+  const x = brands.get(b.slug) ?? { slug: b.slug, raw: full, name: b.name, n: 0, trades: {}, questions: [] };
   x.n += b.n;
-  if (b.says && !(x.says?.text.length <= b.says.text.length)) x.says = b.says;
+  if (b.says && !(x.says && lead(full, x.says.text) <= lead(full, b.says.text))) x.says = b.says;
   x.trades[q.trade] = (x.trades[q.trade] ?? 0) + b.n;
   x.questions.push({ ...q, n: b.n });
   brands.set(b.slug, x);
@@ -46,8 +50,8 @@ for (const b of brands.values()) {
   b.trade = b.company?.trade ?? Object.entries(b.trades).sort((a, c) => c[1] - a[1])[0][0];
 }
 // 같은 말이 되풀이되지 않게 질문마다 하나, 짧은 것부터
-const pick = (list, max) => { const seen = new Set(); return [...list].sort((a, b) => a.text.length - b.text.length).filter((s) => s.text.length >= 24 && !seen.has(s.question) && seen.add(s.question)).slice(0, max); };
-const shown = [...brands.values()].filter((b) => b.company || b.n >= MIN_ANSWERS).sort((a, b) => b.n - a.n);
+const pick = (list, max) => { const seen = new Set(); return [...list].sort((a, b) => a.text.length - b.text.length).filter((s) => s.text.length >= 20 && /(?:요|다|오)\.$/.test(s.text) && !seen.has(s.question) && seen.add(s.question)).slice(0, max); };
+const shown = [...brands.values()].filter((b) => b.company || (b.n >= MIN_ANSWERS && !SKIP.has(b.raw))).sort((a, b) => b.n - a.n);
 const paged = new Set(shown.map((b) => b.slug));
 const inTrade = (t) => shown.filter((b) => b.trade === t);
 const missing = companies.filter((c) => !shown.some((b) => b.company === c));
@@ -87,7 +91,7 @@ ${box('gym', { open: true })}
 <section><h2>AI가 권한 곳에 낼 생각이라면</h2><p>AI 답에 나온 곳입니다. 나온 횟수는 품질이나 판매 순위가 아닙니다. <small>${weekText(week)}, ${out(GENRANK, 'GenRank.com')}</small></p>
 <div class="two">${Object.entries(TRADES).map(([k, t]) => `<div data-trade="${k}"><h3 style="margin-top:22px">${link(cPath(k), t.name)}</h3><ul class="rows">${inTrade(k).slice(0, 4).map(brandRow).join('')}</ul></div>`).join('')}</div></section>
 <section id="number"><h2>동네 가게라면 계약서의 번호부터</h2><p>영수증이나 계약서에 적힌 사업자등록번호 열 자리를 넣으면, 지금 영업하는 사업자로 등록돼 있는지 국세청에 물어봅니다.</p>${bizForm()}</section>
-<section class="fact"><p class="n">${n(all.answers)}개 가운데 ${n(all.back)}개</p><h2>환불이나 위약금을 말한 AI 답</h2><p>돈을 먼저 내는 곳을 물었을 때 AI가 한 답에서 셌습니다. 폐업이나 보증보험, 선수금을 말한 답은 ${n(all.guard)}개입니다.</p><p><small>${coverage}. ${link('about/', '세는 방법')} · ${out(GENRANK, '출처: GenRank.com')}</small></p></section>
+<section class="fact"><p class="n">${n(all.answers)}개 가운데 ${n(all.back)}개</p><h2>환불이나 위약금을 말한 AI 답</h2><p>그중 ${n(all.check)}개는 확인하거나 물어보라는 말이었고, 위약금이 얼마인지 숫자로 적은 답은 ${n(all.rate)}개였습니다. 그 확인을 여기서 합니다.</p><p><small>${coverage}. ${link('about/', '세는 방법')} · ${out(GENRANK, '출처: GenRank.com')}</small></p></section>
 ${wall(totalAhead, `${companies.length}개 회사에 먼저 낸 돈, ${big(totalAhead)}`, `<p>감사보고서와 사업보고서에서 확인한 회사들이 2025년 말까지 받았고 아직 서비스로 주지 않은 돈입니다. 이 가운데 ${big(funeral)}은 장례 때까지 맡아 두는 상조 두 곳의 돈입니다. 위에 넣은 내 표로 바꾸면 이만큼입니다.</p>`)}`,
 });
 
@@ -154,14 +158,14 @@ page({ path: 'mine/', title: `담아 둔 표 | ${NAME}`, desc: '담아 둔 회�
 
 page({ path: 'about/', title: `계산과 숫자의 근거 | ${NAME}`, desc: '남은 돈을 계산하는 식, 회사 수치를 공시 원문과 맞춘 방법, AI 답을 센 방법과 출처.', og: ['계산과 숫자의\n근거'],
   body: `${crumb()}<div class="intro"><h1>계산과 숫자의 근거</h1></div>
-<section style="margin-top:8px"><h2>아직 못 받은 돈</h2><p>낸 돈에서 쓴 달의 몫을 뺀 값입니다. 달마다 똑같이 쓴다고 봅니다. 할부는 결제한 달에 첫 회를 내고 그 뒤로 달마다 한 번씩 낸 것으로 셉니다. 이자는 넣지 않았습니다. 상조는 장례 전까지 받은 것이 없으므로 낸 돈 전부입니다.</p>
+<section style="margin-top:8px"><h2>아직 못 받은 돈</h2><p>낸 돈에서 쓴 달의 몫을 뺀 값입니다. 달마다 똑같이 쓴다고 봅니다. 할부는 결제한 달에 첫 회를 내고 그 뒤로 달마다 한 번씩 낸 것으로 셉니다. 이자는 넣지 않았습니다. 할부가 남았을 때 그만두면 이미 낸 돈에서 쓴 몫과 위약금을 뺍니다. 모자라면 더 내는 돈으로 적습니다. 상조는 장례 전까지 받은 것이 없으므로 낸 돈 전부입니다.</p>
 <p>돌려받는 돈은 내가 마음을 바꿔 그만둘 때의 기준입니다. 계약서에 더 좋은 조건이 있으면 그 조건을 따르고, 하루 이용료를 따로 정했다면 금액이 달라집니다. 법률 자문이 아닙니다.</p>
 <table><tbody><tr><th>헬스장, PT, 요가</th><td>낸 돈 − 쓴 몫 − 계약한 돈의 10%<br>${out(...SOURCES.fee)}</td></tr><tr><th>학원</th><td>한 달 넘는 계약은 남은 달 모두. 그달 치는 3분의 1 전이면 3분의 2, 절반 전이면 절반<br>${out(...SOURCES.class)}</td></tr><tr><th>상조</th><td>낸 돈 − 관리비(낸 돈의 5%, 50만 원까지) − 모집수당 공제액. 모집수당은 계약 금액의 10%, 50만 원까지로 봄<br>${out(...SOURCES.settle)}</td></tr><tr><th>결혼정보</th><td>한 번 만난 뒤에는 가입비의 80% × 남은 횟수 ÷ 모두 만날 횟수. 만나기 전에는 80~90%<br>${out(...SOURCES.settle)}</td></tr><tr><th>카드 할부</th><td>2개월 이상, 3회 이상, 20만 원 이상이고 법에서 정한 사유가 있을 때 남은 할부금 거절<br>${out(...SOURCES.terms)}, ${out(...SOURCES.card)}, ${out(...SOURCES.cardMin)}</td></tr><tr><th>선수금 보전</th><td>상조 회사가 받은 선수금의 50%<br>${out(...SOURCES.keep)}, ${out(...SOURCES.ftc)}</td></tr></tbody></table></section>
 <section><h2>회사가 먼저 받은 돈</h2><p>선수금, 선수수익, 계약부채, 부금선수금처럼 고객에게 먼저 받고 아직 주지 않은 몫을 적는 계정입니다. 브랜드의 공식 홈페이지에 적힌 사업자등록번호가 공시한 법인의 번호와 같을 때만 잇습니다. 이름이 같다는 것만으로는 잇지 않습니다. 모두 연결이 아닌 그 회사 하나만의 재무제표이고, 원문의 줄과 하나씩 다시 맞췄습니다.</p>
 <table><caption>원문과 맞춘 ${companies.length}개 회사</caption><tbody>${companies.map((c) => `<tr><th>${esc(c.brands[0])}</th><td>${esc(c.corp)}<br>${c.ahead.accounts.map((a) => `${esc(a.name)} ${won(a.now)}`).join('<br>')}<br>${out(reportUrl(c.ahead.report), `DART ${esc(c.ahead.title)}`)}${c.ahead.where ? `, ${esc(c.ahead.where)}` : ''}</td></tr>`).join('')}</tbody></table>
 <p>모두 2025년 12월 31일 기준입니다. 많고 적음은 회사의 크기와 받는 방식에 따라 다르며 좋고 나쁨을 뜻하지 않습니다.</p></section>
-<section><h2>AI의 답</h2><p>GenRank.com이 매주 같은 질문을 AI 여섯 곳에 묻고 공개하는 답을 API로 받습니다. 먼저 내는 업종 네 가지의 질문만 골라, 답의 본문에 아래 말이 나오는지 셌습니다. 출처 목록은 뺐습니다.</p>
-<table><tbody><tr><th>읽은 답</th><td>${coverage}</td></tr>${Object.entries(TOPICS).map(([k, t]) => `<tr><th>${t.name}</th><td>답 ${n(all[k])}개</td></tr>`).join('')}<tr><th>셋 중 하나라도</th><td>답 ${n(all.any)}개</td></tr></tbody></table>
+<section><h2>AI의 답</h2><p>GenRank.com이 매주 같은 질문을 AI 여섯 곳에 묻고 공개하는 답을 API로 받습니다. 먼저 내는 업종 네 가지의 질문만 골라, 답의 본문에 아래 말이 나오는지 셌습니다. 출처 목록은 뺐습니다. 쓰지 않은 장례용품이나 취업 보장의 환불, 출석하면 돌려주는 환급반 이야기도 뺐습니다. 무료 과정이나 추모공원처럼 돈을 먼저 내는 곳이 아닐 수 있는 이름은 고르는 칸에 넣지 않았습니다.</p>
+<table><tbody><tr><th>읽은 답</th><td>${coverage}</td></tr>${Object.entries(TOPICS).map(([k, t]) => `<tr><th>${t.name}</th><td>답 ${n(all[k])}개</td></tr>`).join('')}<tr><th>셋 중 하나라도</th><td>답 ${n(all.any)}개</td></tr><tr><th>환불을 확인하라는 말</th><td>답 ${n(all.check)}개</td></tr><tr><th>위약금을 숫자로</th><td>답 ${n(all.rate)}개</td></tr></tbody></table>
 <p>이 숫자는 저희가 센 것이고 GenRank.com의 발표가 아닙니다. AI가 권했다는 것은 품질이나 판매 순위가 아닙니다. ${out(GENRANK, '출처: GenRank.com')}</p></section>
 <section><h2>사업자등록번호</h2><p>국세청 사업자등록 상태조회로 확인합니다. 넣은 번호는 저장하지 않습니다.</p></section>
 <section><h2>만든 도구</h2><p>코드와 글에 Claude(AI)를 썼습니다. 글꼴은 IBM Plex Sans KR(OFL)입니다.</p></section>` });
@@ -189,7 +193,7 @@ ${p.noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" 
 <meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(p.title)}"><meta property="og:description" content="${esc(p.desc)}"><meta property="og:url" content="${ORIGIN}${BASE}${p.path}"><meta property="og:image" content="${ORIGIN}${BASE}${ogName(p)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#eef4f1"><link rel="icon" href="${BASE}icon.svg"><link rel="preload" href="${BASE}fonts/sans-700.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${BASE}style.css"><script type="module" src="${BASE}app.js"></script></head>
 <body><header class="top"><a class="mark" href="${BASE}">${NAME}</a><nav>${link('number/', '번호 확인')}${link('mine/', '담아 둔 표')}</nav></header>
-<main>${late}${p.body}</main>
+<main>${raw.example ? '<p class="late"><b>시험용 예시 자료입니다.</b> 추천된 이름, AI의 답, 횟수는 지어낸 것이고 GenRank.com의 자료가 아닙니다.</p>' : ''}${late}${p.body}</main>
 <footer><p>출처: ${out(GENRANK, 'GenRank.com')}(${weekText(week)}), ${out('https://dart.fss.or.kr/', '금융감독원 DART')}, 국세청</p><p>AI가 권했다는 것은 품질이나 판매 순위가 아닙니다. 계산은 참고용이고 법률 자문이 아닙니다.</p><p>${link('about/', '계산과 숫자의 근거')}</p></footer></body></html>`;
 
 await rm(DIST, { recursive: true, force: true });
@@ -213,7 +217,7 @@ await cp('assets/OFL-IBMPlexSansKR.txt', `${DIST}/fonts/OFL-IBMPlexSansKR.txt`);
 const ogFont = '.cache/og.ttf';
 await mkdir('.cache', { recursive: true });
 await writeFile(ogFont, await subsetFont(await readFile('assets/IBMPlexSansKR-Bold.ttf'), chars, { targetFormat: 'truetype' }));
-for (const p of pages) await writeFile(`${DIST}/${ogName(p)}`, ogPng({ og: p.og, font: ogFont, name: NAME }));
+await Promise.all(pages.map(async (p) => writeFile(`${DIST}/${ogName(p)}`, await ogPng({ og: p.og, font: ogFont, name: NAME }))));
 
 const open = pages.filter((p) => !p.noindex);
 await writeFile(`${DIST}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${open.map((p) => `<url><loc>${ORIGIN}${BASE}${p.path}</loc><lastmod>${raw.collectedAt.slice(0, 10)}</lastmod></url>`).join('')}</urlset>`);
